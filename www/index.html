@@ -1,0 +1,2411 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#050312">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Boomerang Blaster — Pro</title>
+<meta name="claude:search" content="Boomerang Blaster Pro is a mobile-style arcade battle game. Draw boomerang paths or shoot bows and guns at monster waves across four worlds, with a world map, shop, missions, bosses and combo fever. Neon castle look with synth sound.">
+<style>
+  :root {
+    color-scheme: dark;
+    --cyan: #7df9ff;
+    --pink: #ff4389;
+    --gold: #ffd166;
+    --panel: #160f35;
+    --line: rgba(255, 255, 255, 0.16);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; width: 100%; height: 100%; overflow: hidden;
+    background: #050312; color: #fff;
+    font-family: 'Inter', system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  }
+  body { display: grid; place-items: center; user-select: none; }
+
+  #app {
+    position: relative;
+    width: min(100vw, 57.15vh);
+    height: min(100dvh, 175vw);
+    aspect-ratio: 4 / 7;
+    background: #0b0825;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    box-shadow: 0 0 65px rgba(91, 36, 170, 0.5);
+    transition: box-shadow 0.25s ease, border-color 0.25s ease;
+  }
+  #app.fever {
+    border: 2px solid var(--gold);
+    box-shadow: 0 0 48px rgba(255, 209, 102, 0.8), inset 0 0 28px rgba(255, 166, 0, 0.35);
+  }
+  @media (min-width: 700px) {
+    #app { height: min(96dvh, 900px); width: auto; aspect-ratio: 4 / 7; border-radius: 18px; }
+  }
+
+  canvas#game { display: block; width: 100%; height: 100%; touch-action: none; }
+
+  button {
+    border: 0; border-radius: 999px; padding: 10px 16px;
+    background: linear-gradient(135deg, #ff4389, #a72cff);
+    color: #fff; font-weight: 800; font-size: 13px; cursor: pointer;
+    box-shadow: 0 5px 18px rgba(0, 0, 0, 0.45);
+    transition: transform 0.1s ease, filter 0.15s ease;
+  }
+  button:active:not(:disabled) { transform: scale(0.96); }
+  button:disabled { opacity: 0.42; cursor: not-allowed; }
+  button.secondary { background: #271e4d; border: 1px solid var(--line); }
+  button.active { outline: 2px solid var(--cyan); background: #3b2a78; }
+
+  /* In-Game HUD */
+  #hud {
+    position: absolute; inset: 0 0 auto; display: none;
+    padding: 9px; pointer-events: none; text-shadow: 0 2px 4px #000; font-size: 12px; z-index: 2;
+  }
+  #hud .top { display: flex; justify-content: space-between; gap: 5px; align-items: center; }
+  #hud .pill {
+    background: rgba(9, 5, 29, 0.84); border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 20px; padding: 5px 9px; font-weight: 800; white-space: nowrap;
+  }
+  #bossBar {
+    display: none; margin: 7px auto 0; width: 90%;
+    background: rgba(12, 6, 30, 0.9); border: 1px solid rgba(255, 71, 126, 0.55);
+    border-radius: 14px; padding: 5px 9px;
+  }
+  #bossBar .b-head { display: flex; justify-content: space-between; font-size: 10px; font-weight: 900; color: #ff85a8; margin-bottom: 3px; }
+  #bossBar .b-track { height: 7px; background: rgba(255, 255, 255, 0.15); border-radius: 99px; overflow: hidden; }
+  #bossBar .b-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #ff2a6d, #ffd166); transition: width 0.08s linear; }
+
+  #comboWrap {
+    display: none; margin: 6px auto 0; width: 52%; text-align: center;
+  }
+  #comboLabel { font-size: 11px; font-weight: 900; color: #ffd166; letter-spacing: 0.5px; }
+  #comboTrack { height: 5px; background: rgba(255, 255, 255, 0.18); border-radius: 99px; overflow: hidden; margin-top: 2px; }
+  #comboFill { height: 100%; width: 100%; background: linear-gradient(90deg, #7df9ff, #ffd166); }
+
+  #pause {
+    position: absolute; right: 9px; top: 52px; display: none; pointer-events: auto;
+    padding: 6px 11px; background: rgba(33, 23, 71, 0.92); border: 1px solid rgba(255, 255, 255, 0.28); z-index: 3;
+  }
+
+  #hudBottom {
+    position: absolute; bottom: 9px; left: 8px; right: 8px; display: none;
+    justify-content: space-between; align-items: flex-end; gap: 6px; pointer-events: none; z-index: 2;
+  }
+  #weapons { display: flex; gap: 4px; pointer-events: auto; flex-wrap: wrap; max-width: 74%; }
+  #weapons button { font-size: 11px; padding: 6px 8px; background: rgba(29, 20, 66, 0.92); border: 1px solid rgba(255, 255, 255, 0.25); }
+  #weapons button.active { background: linear-gradient(135deg, #d63384, #7928ca); outline: 1.5px solid var(--gold); }
+  #power {
+    background: rgba(9, 5, 29, 0.88); border: 1px solid rgba(125, 249, 255, 0.35);
+    border-radius: 20px; padding: 6px 10px; font-size: 12px; font-weight: 800; color: var(--cyan);
+  }
+
+  /* Toast Notification */
+  #toast {
+    position: absolute; top: 15%; left: 50%; transform: translateX(-50%) scale(0.95);
+    background: rgba(16, 10, 38, 0.96); border: 1px solid rgba(255, 209, 102, 0.6);
+    border-radius: 22px; padding: 8px 15px; font-weight: 800; font-size: 12px; color: #fff;
+    opacity: 0; pointer-events: none; transition: opacity 0.2s, transform 0.2s; z-index: 9;
+    white-space: nowrap; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.65);
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) scale(1); }
+
+  /* Main Menu */
+  #menu, #modal {
+    position: absolute; inset: 0;
+    background: linear-gradient(160deg, rgba(16, 8, 43, 0.95), rgba(23, 13, 53, 0.97) 55%, rgba(9, 5, 29, 0.98));
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; padding: 16px; overflow-y: auto; z-index: 3;
+  }
+  #menu h1 {
+    font-size: clamp(26px, 7vw, 40px); line-height: 1.02; margin: 4px 0;
+    color: var(--cyan); text-shadow: 0 0 24px rgba(54, 234, 255, 0.55);
+  }
+  #menu .sub { font-size: 12px; color: #c9c2ed; margin: 6px 0 12px; }
+  #menu .stats { display: flex; gap: 6px; margin: 4px 0 12px; flex-wrap: wrap; justify-content: center; }
+  #menu .stats span {
+    background: rgba(255, 255, 255, 0.1); border: 1px solid var(--line);
+    padding: 5px 10px; border-radius: 20px; font-size: 11px; font-weight: 800;
+  }
+  #menu .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: min(100%, 340px); margin: 7px 0; }
+  #menu .actions button { min-height: 40px; }
+  #menu .wide { width: min(100%, 340px); margin-top: 6px; min-height: 40px; }
+  #menu .tip { font-size: 11px; color: #c7c1df; max-width: 335px; line-height: 1.45; margin-top: 11px; }
+
+  /* Interactive World Hunt Map Screen */
+  #mapScreen {
+    position: absolute; inset: 0;
+    background: linear-gradient(180deg, #0b0724 0%, #160d3a 50%, #09051c 100%);
+    display: none; flex-direction: column; z-index: 4; overflow: hidden;
+  }
+  .map-header {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 9px 11px; background: rgba(10, 6, 30, 0.95);
+    border-bottom: 1px solid var(--line); z-index: 2;
+  }
+  .map-header h2 { margin: 0; font-size: 14px; color: var(--cyan); letter-spacing: 0.4px; }
+  .map-stats { display: flex; gap: 5px; font-size: 11px; font-weight: 800; }
+  .map-stats span {
+    background: rgba(255, 255, 255, 0.1); padding: 4px 8px; border-radius: 14px;
+    border: 1px solid var(--line);
+  }
+  .region-tabs {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
+    padding: 6px 8px; background: rgba(13, 8, 36, 0.95);
+    border-bottom: 1px solid var(--line); z-index: 2;
+  }
+  .region-tabs button {
+    padding: 6px 4px; font-size: 10px; border-radius: 10px;
+    background: rgba(255, 255, 255, 0.08); box-shadow: none;
+  }
+  .region-tabs button.active {
+    background: linear-gradient(135deg, #ff4389, #7928ca); outline: 1px solid var(--cyan);
+  }
+  .map-viewport {
+    position: relative; flex: 1; overflow-y: auto; overflow-x: hidden;
+    scroll-behavior: smooth;
+  }
+  .map-viewport::-webkit-scrollbar { width: 5px; }
+  .map-viewport::-webkit-scrollbar-thumb { background: rgba(125, 249, 255, 0.35); border-radius: 99px; }
+
+  .map-intel {
+    background: rgba(14, 9, 38, 0.97); border-top: 1px solid rgba(125, 249, 255, 0.35);
+    padding: 10px 12px; z-index: 2; box-shadow: 0 -8px 25px rgba(0, 0, 0, 0.65);
+  }
+  .intel-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .intel-biome {
+    font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.8px;
+    padding: 2px 7px; border-radius: 8px; display: inline-block; margin-bottom: 3px;
+  }
+  .intel-title { font-size: 15px; font-weight: 900; color: #fff; margin: 0; }
+  .intel-stars { font-size: 13px; letter-spacing: 1px; }
+  .intel-desc { font-size: 11px; color: #c4bce3; margin: 4px 0 6px; line-height: 1.35; }
+  .intel-row {
+    display: flex; justify-content: space-between; align-items: center; gap: 6px;
+    background: rgba(255, 255, 255, 0.06); padding: 6px 9px; border-radius: 10px;
+    font-size: 11px; margin-bottom: 8px; border: 1px solid var(--line);
+  }
+  .intel-actions { display: flex; gap: 8px; }
+  .intel-actions button { flex: 1; padding: 10px 12px; font-size: 13px; }
+
+  /* Modal */
+  #modal { z-index: 6; background: rgba(8, 5, 27, 0.96); justify-content: flex-start; padding-top: 16px; display: none; }
+  #modal.open { display: flex; }
+  #modal h2 { color: var(--cyan); margin: 4px 0 10px; font-size: 18px; }
+  #modal .close { align-self: flex-end; background: #30265b; padding: 7px 13px; font-size: 12px; }
+  #modal .content { width: 100%; max-width: 380px; text-align: left; padding-bottom: 24px; }
+  #modal h3 { margin: 14px 0 6px; font-size: 13px; color: var(--gold); text-transform: uppercase; letter-spacing: 0.8px; }
+  .item {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    background: rgba(255, 255, 255, 0.06); border: 1px solid var(--line);
+    padding: 9px 11px; border-radius: 13px; margin: 6px 0; font-size: 12px;
+  }
+  .item small { display: block; color: #bbb4d8; margin-top: 2px; font-size: 11px; }
+  .item button { white-space: nowrap; padding: 7px 11px; font-size: 11px; }
+  .muted { color: #bcb5d7; font-size: 11px; line-height: 1.4; }
+  html,body{overscroll-behavior:none;-webkit-touch-callout:none;-webkit-user-select:none;touch-action:none}
+  button{touch-action:manipulation}
+</style>
+</head>
+<body>
+<main id="app">
+  <canvas id="game" width="800" height="1400"></canvas>
+
+  <!-- In-Game Top HUD -->
+  <div id="hud">
+    <div class="top">
+      <span class="pill" id="stage">Z1 · W1/3</span>
+      <span class="pill" id="score">⭐ 0</span>
+      <span class="pill" id="health">❤️❤️❤️❤️❤️</span>
+      <span class="pill" id="wallet">🪙 0</span>
+    </div>
+    <div id="bossBar">
+      <div class="b-head"><span id="bossName">👑 BOSS</span><span id="bossHpText">500 / 500</span></div>
+      <div class="b-track"><div class="b-fill" id="bossFill"></div></div>
+    </div>
+    <div id="comboWrap">
+      <div id="comboLabel">🔥 6x FEVER!</div>
+      <div id="comboTrack"><div id="comboFill"></div></div>
+    </div>
+  </div>
+  <button id="pause">Ⅱ</button>
+
+  <!-- In-Game Bottom Weapon Bar -->
+  <div id="hudBottom">
+    <div id="weapons"></div>
+    <span id="power">⚡ 100%</span>
+  </div>
+
+  <div id="toast"></div>
+
+  <!-- Main Menu -->
+  <section id="menu">
+    <h1>🪃 BOOMERANG<br>BLASTER</h1>
+    <div style="color:#ffd166;font-weight:900;letter-spacing:3px;font-size:11px">ULTIMATE EDITION</div>
+    <p class="sub">4 Regions • 20 Hunt Zones • Fever Combo & Tactical Combat</p>
+    <div class="stats">
+      <span id="coins">🪙 0</span>
+      <span id="gems">💎 0</span>
+      <span id="best">🏆 0</span>
+      <span id="menuStars">⭐ 0/60</span>
+    </div>
+    <button class="wide" id="campaign" style="min-height:46px;font-size:15px">🗺️ World Hunt Map (20 Zones)</button>
+    <div class="actions">
+      <button id="survival" class="secondary">♾️ Survival</button>
+      <button id="bossrush" class="secondary">👑 Boss Rush</button>
+      <button id="time" class="secondary" style="grid-column:span 2">⏱️ Time Attack (75s)</button>
+    </div>
+    <button class="wide secondary" id="shop">🛒 Arsenal & Hero Power Shop</button>
+    <button class="wide secondary" id="missions">🎯 Missions & Daily Reward</button>
+    <button class="wide secondary" id="settings">⚙️ Settings & Difficulty</button>
+    <p class="tip">
+      <b>Boomerang:</b> Drag a curved path or tap — deals <b>2.0x Return Crit</b> on the way back & costs 0 energy!<br>
+      <b>Tactics:</b> Shoot/slice enemy orbs mid-air, break Tank shields, and hit <b>6x Combo</b> for <b>FEVER MODE</b>!
+    </p>
+  </section>
+
+  <!-- Interactive World Hunt Map Screen -->
+  <section id="mapScreen">
+    <div class="map-header">
+      <button class="secondary" id="mapBack" style="padding:6px 11px;font-size:12px">← Menu</button>
+      <h2>🗺️ WORLD HUNT MAP</h2>
+      <div class="map-stats">
+        <span id="mapStars">⭐ 0/60</span>
+        <span id="mapCoins">🪙 0</span>
+      </div>
+    </div>
+    <div class="region-tabs" id="regionTabs">
+      <button data-reg="0" class="active">🌿 Neon</button>
+      <button data-reg="1">🌋 Lava</button>
+      <button data-reg="2">❄️ Frost</button>
+      <button data-reg="3">🔮 Astral</button>
+    </div>
+    <div class="map-viewport" id="mapViewport">
+      <canvas id="mapCanvas" width="400" height="1760"></canvas>
+    </div>
+    <div class="map-intel" id="mapIntel">
+      <div class="intel-top">
+        <div>
+          <span class="intel-biome" id="intelBiome">NEON VALLEY · ZONE 1/20</span>
+          <h3 class="intel-title" id="intelTitle">🌲 Whispering Woods</h3>
+        </div>
+        <div class="intel-stars" id="intelStars">☆☆☆</div>
+      </div>
+      <p class="intel-desc" id="intelDesc">✨ Neon Overcharge: +16/s Energy Regen · 3 Waves</p>
+      <div class="intel-row">
+        <span id="intelEnemies">🟢 Slimes · 🟡 Fast Scouts</span>
+        <span id="intelRewards">🎁 +85 🪙 · +1 💎</span>
+      </div>
+      <div class="intel-actions">
+        <button id="mapShopBtn" class="secondary" style="flex:0.42">🛒 Shop</button>
+        <button id="huntBtn">⚔️ HUNT ZONE</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Modal -->
+  <section id="modal">
+    <button class="close" id="close">✕ Close</button>
+    <h2 id="modalTitle">SHOP</h2>
+    <div class="content" id="modalContent"></div>
+  </section>
+</main>
+
+<script>
+window.addEventListener('DOMContentLoaded', () => {
+  'use strict';
+
+  const $ = id => document.getElementById(id);
+  const app = $('app');
+  const canvas = $('game');
+  const ctx = canvas.getContext('2d');
+  const W = 400, H = 700;
+
+  /* =========================================================================
+     1. MATHEMATICAL BALANCING & GAME DATA (8 WEAPONS, 4 REGIONS, 20 ZONES)
+     ========================================================================= */
+  const WEAPONS = [
+    { id: 0, name: 'Boomerang',     icon: '🪃', cost: 0,    baseDmg: 2.0,  cd: 0.42, energyCost: 0,  kind: 'return', critMult: 2.0,  role: '0 Energy · Curved Path · 2.0x Return Crit & Orb Slice' },
+    { id: 1, name: 'Fire Bow',      icon: '🏹', cost: 85,   baseDmg: 4.0,  cd: 0.58, energyCost: 10, kind: 'arrow',  critMult: 1.75, role: 'Piercing Flame Arrow + Burn DoT' },
+    { id: 2, name: 'Pistol',        icon: '🔫', cost: 140,  baseDmg: 3.0,  cd: 0.26, energyCost: 7,  kind: 'bullet', critMult: 1.75, role: 'Crisp High-Velocity Snap Shot' },
+    { id: 3, name: 'Shotgun',       icon: '💥', cost: 250,  baseDmg: 2.5,  cd: 0.72, energyCost: 18, kind: 'spread', critMult: 1.75, role: '5-Pellet Blast (12.5 dmg) + Knockback' },
+    { id: 4, name: 'Machine Gun',   icon: '🔥', cost: 400,  baseDmg: 2.2,  cd: 0.11, energyCost: 5,  kind: 'rapid',  critMult: 1.75, role: 'Rapid Bullet Stream with Light Spread' },
+    { id: 5, name: 'Laser Cannon',  icon: '🔆', cost: 680,  baseDmg: 8.0,  cd: 0.48, energyCost: 22, kind: 'laser',  critMult: 1.75, role: 'High-Speed Beam Piercing up to 4 Targets' },
+    { id: 6, name: 'Ice Blaster',   icon: '❄️', cost: 920,  baseDmg: 4.0,  cd: 0.50, energyCost: 14, kind: 'ice',    critMult: 1.75, role: 'Chills to 42% Speed (2.4s) + Shatters Chilled (+35%)' },
+    { id: 7, name: 'Plasma Cannon', icon: '☄️', cost: 1350, baseDmg: 12.0, cd: 0.78, energyCost: 28, kind: 'plasma', critMult: 1.75, role: 'Heavy Orb with 68px AoE Detonation' }
+  ];
+
+  const SKINS = [
+    { name: 'Crimson Cape',    cost: 0,   color: '#e11d48', trim: '#ffd166' },
+    { name: 'Forest Ranger',   cost: 180, color: '#10b981', trim: '#a7f3d0' },
+    { name: 'Shadow Phantom',  cost: 320, color: '#7c3aed', trim: '#c4b5fd' },
+    { name: 'Solar Champion',  cost: 550, color: '#f59e0b', trim: '#fef08a' },
+    { name: 'Glacier Knight',  cost: 800, color: '#06b6d4', trim: '#cffafe' }
+  ];
+
+  const WORLDS = [
+    { name: 'Neon Valley',   sky: ['#0b0b2e', '#4c1d63', '#c84b84'], ground: '#21364b', accent: '#7df9ff' },
+    { name: 'Lava Kingdom',  sky: ['#18081c', '#731e19', '#e36b2c'], ground: '#451d22', accent: '#fb923c' },
+    { name: 'Frost Citadel', sky: ['#061936', '#1f5380', '#7dd3fc'], ground: '#294e6b', accent: '#7dd3fc' },
+    { name: 'Astral Abyss',  sky: ['#070617', '#2f1a47', '#6d4785'], ground: '#221c38', accent: '#c084fc' }
+  ];
+
+  const HUNT_LOCATIONS = [
+    // Region 1: Neon Valley (Zones 1-5) — Boss: Neon Hydra
+    { id: 1,  region: 0, name: 'Whispering Woods',  icon: '🌲', waves: 3, bossName: null,              enemies: '🟢 Slime · 🟡 Fast Scout',           modText: '✨ Neon Overcharge: +16/s Energy Regen',  rewardCoins: 85,   rewardGems: 1,  x: 200, y: 1655 },
+    { id: 2,  region: 0, name: 'Crystal Creek',     icon: '💎', waves: 3, bossName: null,              enemies: '🟢 Splitting Slime · 🟡 Fast',     modText: '💎 Crystal Surge: +15% Score & Loot',    rewardCoins: 105,  rewardGems: 1,  x: 105, y: 1570 },
+    { id: 3,  region: 0, name: 'Neon Outpost',      icon: '🏮', waves: 3, bossName: null,              enemies: '🟢 Slime · 🟣 Warlock · 🟡 Fast',  modText: '⚡ Static Precision: +6% Crit Chance',    rewardCoins: 125,  rewardGems: 1,  x: 285, y: 1488 },
+    { id: 4,  region: 0, name: 'Slime Hollow',      icon: '🧪', waves: 3, bossName: null,              enemies: '🔵 Shield Tank · 🟢 Slime',        modText: '🧪 Volatile Core: +20% Bomb Blast',      rewardCoins: 150,  rewardGems: 1,  x: 130, y: 1405 },
+    { id: 5,  region: 0, name: 'Hydra Sanctuary',   icon: '🐉', waves: 3, bossName: 'Neon Hydra',      enemies: '👑 BOSS: Neon Hydra + Vanguard',   modText: '🌟 Region Boss: +3 Gems First Clear!',   rewardCoins: 230,  rewardGems: 3,  x: 215, y: 1320, isBoss: true },
+
+    // Region 2: Lava Kingdom (Zones 6-10) — Boss: Inferno Titan
+    { id: 6,  region: 1, name: 'Cinder Ridge',      icon: '🌋', waves: 3, bossName: null,              enemies: '🟡 Fast · 🔴 Bomb · 🟣 Warlock',   modText: '🔥 Volcanic Embers: +15% Coin Drops',    rewardCoins: 185,  rewardGems: 1,  x: 295, y: 1220 },
+    { id: 7,  region: 1, name: 'Magma Forge',       icon: '⚒️', waves: 3, bossName: null,              enemies: '🔵 Shield Tank · 🟣 Warlock',      modText: '⚒️ Forged Edge: +12% Weapon Damage',     rewardCoins: 215,  rewardGems: 1,  x: 115, y: 1138 },
+    { id: 8,  region: 1, name: 'Ashen Ruins',       icon: '🏛️', waves: 3, bossName: null,              enemies: '🔴 Bomb · 🔵 Tank · 🟡 Fast',      modText: '🌋 Ash Thermal: +15% Energy Regen',      rewardCoins: 245,  rewardGems: 2,  x: 265, y: 1056 },
+    { id: 9,  region: 1, name: 'Obsidian Gate',     icon: '⛩️', waves: 3, bossName: null,              enemies: '🟣 Warlock · 🔵 Tank · 🔴 Bomb',   modText: '🔥 Magma Surge: +20% Score Bonus',       rewardCoins: 285,  rewardGems: 2,  x: 120, y: 974 },
+    { id: 10, region: 1, name: 'Caldera Throne',    icon: '👹', waves: 3, bossName: 'Inferno Titan',   enemies: '👑 BOSS: Inferno Titan',           modText: '🌟 Region Boss: +4 Gems First Clear!',   rewardCoins: 390,  rewardGems: 4,  x: 205, y: 890, isBoss: true },
+
+    // Region 3: Frost Citadel (Zones 11-15) — Boss: Cryo Wyrm
+    { id: 11, region: 2, name: 'Frostbite Trail',   icon: '❄️', waves: 3, bossName: null,              enemies: '🟡 Fast · 🟢 Slime · 🟣 Warlock',  modText: '❄️ Glacial Chill: Boomerang chills foes', rewardCoins: 320,  rewardGems: 2,  x: 290, y: 792 },
+    { id: 12, region: 2, name: 'Glacial Spire',     icon: '🏔️', waves: 3, bossName: null,              enemies: '🔵 Shield Tank · 🟣 Warlock',      modText: '🧊 Shatter Focus: +10% Crit Chance',     rewardCoins: 360,  rewardGems: 2,  x: 110, y: 710 },
+    { id: 13, region: 2, name: 'Blizzard Pass',     icon: '🌨️', waves: 3, bossName: null,              enemies: '🟡 Fast · 🔴 Bomb · 🔵 Tank',      modText: '🌨️ Cryo Winds: +20% Coin Drops',         rewardCoins: 400,  rewardGems: 2,  x: 270, y: 628 },
+    { id: 14, region: 2, name: 'Shattered Cavern',  icon: '💠', waves: 3, bossName: null,              enemies: '🔵 Tank · 🟣 Warlock · 🔴 Bomb',   modText: '💠 Crystal Resonance: +18% Energy',     rewardCoins: 450,  rewardGems: 3,  x: 135, y: 546 },
+    { id: 15, region: 2, name: 'Frozen Altar',      icon: '🐲', waves: 3, bossName: 'Cryo Wyrm',       enemies: '👑 BOSS: Cryo Wyrm',               modText: '🌟 Region Boss: +5 Gems First Clear!',   rewardCoins: 575,  rewardGems: 5,  x: 200, y: 465, isBoss: true },
+
+    // Region 4: Astral Abyss (Zones 16-20) — Boss: Shadow Overlord
+    { id: 16, region: 3, name: 'Phantom Courtyard', icon: '👻', waves: 3, bossName: null,              enemies: '🟣 Warlock · 🟡 Fast · 🔵 Tank',   modText: '🌑 Astral Flux: +25% Score & Coins',     rewardCoins: 510,  rewardGems: 3,  x: 105, y: 372 },
+    { id: 17, region: 3, name: 'Hexed Library',     icon: '📜', waves: 3, bossName: null,              enemies: '🟣 Warlock · 🔴 Bomb · 🔵 Tank',   modText: '📜 Arcane Conduit: +22% Energy Regen',   rewardCoins: 570,  rewardGems: 3,  x: 285, y: 296 },
+    { id: 18, region: 3, name: 'Dark Ramparts',     icon: '🏰', waves: 3, bossName: null,              enemies: '🔵 Tank · 🟣 Warlock · 🟡 Fast',   modText: '⚡ Void Edge: +12% DMG & +10% Crit',     rewardCoins: 640,  rewardGems: 4,  x: 125, y: 220 },
+    { id: 19, region: 3, name: 'Void Sanctum',      icon: '🌀', waves: 3, bossName: null,              enemies: 'All Elite Monsters & Warlocks',    modText: '🌀 Rift Harvest: +30% Coins & Score',    rewardCoins: 730,  rewardGems: 4,  x: 265, y: 145 },
+    { id: 20, region: 3, name: 'Abyssal Citadel',   icon: '👑', waves: 3, bossName: 'Shadow Overlord', enemies: '👑 FINAL BOSS: Shadow Overlord',   modText: '🏆 Final Boss: +10 Gems First Clear!',   rewardCoins: 1000, rewardGems: 10, x: 200, y: 68, isBoss: true }
+  ];
+
+  /* =========================================================================
+     2. SAFE STORAGE & MATH HELPERS
+     ========================================================================= */
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+  let save = {
+    coins: 0,
+    gems: 0,
+    best: 0,
+    unlocked: 1,
+    selectedNode: 1,
+    nodeStars: {},
+    owned: [0],
+    upgrades: {}, // 0..4 per weapon
+    heroStats: { hp: 0, regen: 0, crit: 0, magnet: 0 }, // 0..5 each
+    skin: 0,
+    ownedSkins: [0],
+    achievements: [],
+    kills: 0,
+    bosses: 0,
+    settings: { sound: true, shake: true, difficulty: 1 }, // 0=Easy, 1=Normal, 2=Hard
+    lastReward: ''
+  };
+
+  try {
+    const raw = JSON.parse(localStorage.getItem('bbUltimateSaveV4') || localStorage.getItem('bbUltimateSaveV3') || 'null');
+    if (raw && typeof raw === 'object') {
+      save = {
+        ...save,
+        ...raw,
+        nodeStars: { ...(raw.nodeStars || {}) },
+        upgrades: { ...(raw.upgrades || {}) },
+        heroStats: { ...save.heroStats, ...(raw.heroStats || {}) },
+        settings: { ...save.settings, ...(raw.settings || {}) }
+      };
+      if (!Array.isArray(save.owned) || !save.owned.length) save.owned = [0];
+      if (!Array.isArray(save.ownedSkins) || !save.ownedSkins.length) save.ownedSkins = [0];
+      save.unlocked = clamp(save.unlocked || 1, 1, HUNT_LOCATIONS.length);
+      save.selectedNode = clamp(save.selectedNode || save.unlocked, 1, save.unlocked);
+    }
+  } catch (e) {}
+
+  const persist = () => {
+    try { localStorage.setItem('bbUltimateSaveV4', JSON.stringify(save)); } catch (e) {}
+  };
+
+  /* =========================================================================
+     3. PROCEDURAL WEB AUDIO SYNTHESIZER
+     ========================================================================= */
+  let audioCtx = null;
+  function playTone(freq = 440, dur = 0.09, type = 'sine', vol = 0.08, endFreq = null) {
+    if (!save.settings.sound) return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      audioCtx = audioCtx || new AC();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      if (endFreq) o.frequency.exponentialRampToValueAtTime(endFreq, audioCtx.currentTime + dur);
+      g.gain.setValueAtTime(vol, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      o.connect(g).connect(audioCtx.destination);
+      o.start();
+      o.stop(audioCtx.currentTime + dur);
+    } catch (e) {}
+  }
+
+  function playFeverFanfare() {
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+      setTimeout(() => playTone(f, 0.14, 'triangle', 0.09), idx * 65);
+    });
+  }
+
+  /* =========================================================================
+     4. RUNTIME GAME STATE
+     ========================================================================= */
+  let mode = 'campaign'; // 'campaign' | 'survival' | 'bossrush' | 'time'
+  let currentHunt = HUNT_LOCATIONS[0];
+  let running = false;
+  let paused = false;
+  let zone = 1;
+  let wave = 1;
+  let score = 0;
+  let lives = 5;
+  let maxLives = 5;
+  let energy = 100;
+  let maxEnergy = 100;
+  let clock = 0;
+  let spawnClock = 0;
+  let queue = [];
+  let enemies = [];
+  let enemyShots = [];
+  let shots = [];
+  let pickups = [];
+  let particles = [];
+  let rings = [];
+  let texts = [];
+  let boomerang = null;
+  let drag = null;
+  let pointerDown = false;
+  let pointerPosCurr = { x: 200, y: 300 };
+  let selectedWeapon = 0;
+  let weaponCdLeft = 0;
+  let weaponCdTotal = 0.42;
+
+  const COMBO_WINDOW = 2.5;
+  const FEVER_DURATION = 6.0;
+  let combo = 0;
+  let comboTimer = 0;
+  let feverTimer = 0;
+  let hitStopTimer = 0;
+  let shake = 0;
+  let damageFlash = 0;
+  let heroSquash = { sx: 1, sy: 1, aimAngle: -Math.PI / 2 };
+  let timeLeft = 75;
+  let toastTimer = 0;
+  let coinsFromDrops = 0;
+  let last = 0;
+
+  // Map Travel State
+  const mapCanvas = $('mapCanvas');
+  const mapCtx = mapCanvas.getContext('2d');
+  let mapHeroPos = { x: 200, y: 1655 };
+  let mapHeroTarget = { x: 200, y: 1655 };
+  let mapTraveling = false;
+  let mapTravelCallback = null;
+
+  const hero = { x: 200, y: 622 };
+
+  /* =========================================================================
+     5. UI & HUD HELPERS
+     ========================================================================= */
+  function getTotalMapStars() {
+    return Object.values(save.nodeStars).reduce((a, b) => a + b, 0);
+  }
+
+  function isFeverActive() {
+    return feverTimer > 0;
+  }
+
+  function saveHud() {
+    $('coins').textContent = '🪙 ' + save.coins;
+    $('gems').textContent = '💎 ' + save.gems;
+    $('best').textContent = '🏆 ' + save.best;
+    $('menuStars').textContent = `⭐ ${getTotalMapStars()}/${HUNT_LOCATIONS.length * 3}`;
+    $('wallet').textContent = '🪙 ' + save.coins;
+  }
+
+  function toast(msg) {
+    const el = $('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    toastTimer = 2.0;
+  }
+
+  function openModal(title, html) {
+    $('modalTitle').textContent = title;
+    $('modalContent').innerHTML = html;
+    $('modal').classList.add('open');
+  }
+
+  function closeModal() {
+    $('modal').classList.remove('open');
+  }
+  $('close').onclick = closeModal;
+
+  function showMenu() {
+    running = false;
+    paused = false;
+    mapTraveling = false;
+    feverTimer = 0;
+    app.classList.remove('fever');
+    $('hud').style.display = 'none';
+    $('hudBottom').style.display = 'none';
+    $('bossBar').style.display = 'none';
+    $('mapScreen').style.display = 'none';
+    $('menu').style.display = 'flex';
+    $('pause').style.display = 'none';
+    saveHud();
+  }
+
+  function renderWeaponButtons() {
+    const box = $('weapons');
+    box.innerHTML = '';
+    save.owned.forEach(idx => {
+      const w = WEAPONS[idx];
+      if (!w) return;
+      const b = document.createElement('button');
+      b.textContent = `${w.icon} ${w.name.split(' ')[0]}`;
+      b.className = idx === selectedWeapon ? 'active' : '';
+      b.onclick = () => {
+        selectedWeapon = idx;
+        renderWeaponButtons();
+        toast(`${w.icon} ${w.name} — ${w.role}`);
+      };
+      box.appendChild(b);
+    });
+  }
+
+  /* =========================================================================
+     6. INTERACTIVE WORLD HUNT MAP
+     ========================================================================= */
+  function updateRegionTabHighlight(regionIdx) {
+    $('regionTabs').querySelectorAll('button').forEach(btn => {
+      btn.classList.toggle('active', Number(btn.dataset.reg) === regionIdx);
+    });
+  }
+
+  function selectMapNode(nodeId, instantHero = false) {
+    const loc = HUNT_LOCATIONS[nodeId - 1];
+    if (!loc) return;
+    save.selectedNode = nodeId;
+    currentHunt = loc;
+    mapHeroTarget = { x: loc.x, y: loc.y };
+    if (instantHero) {
+      mapHeroPos = { x: loc.x, y: loc.y };
+    }
+    persist();
+    updateRegionTabHighlight(loc.region);
+
+    const world = WORLDS[loc.region];
+    const unlocked = nodeId <= save.unlocked;
+    const starsEarned = save.nodeStars[nodeId] || 0;
+
+    $('mapStars').textContent = `⭐ ${getTotalMapStars()}/${HUNT_LOCATIONS.length * 3}`;
+    $('mapCoins').textContent = `🪙 ${save.coins}`;
+
+    const biomeEl = $('intelBiome');
+    biomeEl.textContent = `${world.name} · Zone ${loc.id}/20`;
+    biomeEl.style.background = world.sky[1];
+    biomeEl.style.color = world.accent;
+
+    $('intelTitle').textContent = `${loc.icon} ${loc.name}`;
+    $('intelStars').textContent = unlocked
+      ? ('⭐'.repeat(starsEarned) + '☆'.repeat(3 - starsEarned))
+      : '🔒 LOCKED';
+    $('intelDesc').textContent = `${loc.modText} · ${loc.waves} Waves`;
+    $('intelEnemies').textContent = loc.enemies;
+    $('intelRewards').textContent = `🎁 +${loc.rewardCoins} 🪙 · +${loc.rewardGems} 💎`;
+
+    const huntBtn = $('huntBtn');
+    if (unlocked) {
+      huntBtn.disabled = false;
+      huntBtn.textContent = starsEarned > 0 ? '⚔️ REPLAY HUNT' : '⚔️ HUNT ZONE';
+    } else {
+      huntBtn.disabled = true;
+      huntBtn.textContent = `🔒 Clear Zone ${nodeId - 1} First`;
+    }
+  }
+
+  function openWorldMap(focusNodeId = null) {
+    running = false;
+    paused = false;
+    mapTraveling = false;
+    feverTimer = 0;
+    app.classList.remove('fever');
+    $('menu').style.display = 'none';
+    $('hud').style.display = 'none';
+    $('hudBottom').style.display = 'none';
+    $('bossBar').style.display = 'none';
+    $('pause').style.display = 'none';
+    $('mapScreen').style.display = 'flex';
+
+    const targetId = clamp(focusNodeId || save.selectedNode || save.unlocked, 1, HUNT_LOCATIONS.length);
+    selectMapNode(targetId, true);
+
+    const loc = HUNT_LOCATIONS[targetId - 1];
+    const vp = $('mapViewport');
+    requestAnimationFrame(() => {
+      vp.scrollTop = clamp(loc.y - vp.clientHeight * 0.52, 0, mapCanvas.height - vp.clientHeight);
+    });
+  }
+
+  function travelAndStartHunt() {
+    if (mapTraveling) return;
+    const loc = HUNT_LOCATIONS[save.selectedNode - 1];
+    if (!loc || loc.id > save.unlocked) return;
+
+    mapHeroTarget = { x: loc.x, y: loc.y };
+    mapTraveling = true;
+    playTone(440, 0.12, 'triangle', 0.08, 660);
+    toast(`🧭 Traveling to ${loc.name}...`);
+
+    mapTravelCallback = () => {
+      mapTraveling = false;
+      $('mapScreen').style.display = 'none';
+      startGame('campaign', loc.id);
+    };
+  }
+
+  $('regionTabs').querySelectorAll('button').forEach(btn => {
+    btn.onclick = () => {
+      const reg = Number(btn.dataset.reg);
+      updateRegionTabHighlight(reg);
+      $('mapViewport').scrollTop = [1280, 850, 425, 0][reg];
+    };
+  });
+
+  mapCanvas.addEventListener('pointerdown', e => {
+    if (mapTraveling) return;
+    const r = mapCanvas.getBoundingClientRect();
+    const mx = (e.clientX - r.left) / r.width * mapCanvas.width;
+    const my = (e.clientY - r.top) / r.height * mapCanvas.height;
+
+    let closest = null;
+    let bestD = 42;
+    for (const loc of HUNT_LOCATIONS) {
+      const d = Math.hypot(loc.x - mx, loc.y - my);
+      if (d < bestD) {
+        bestD = d;
+        closest = loc;
+      }
+    }
+    if (closest) {
+      selectMapNode(closest.id, false);
+      playTone(closest.id <= save.unlocked ? 580 : 220, 0.07, 'sine', 0.07);
+    }
+  });
+
+  function renderWorldMap(t) {
+    if ($('mapScreen').style.display !== 'flex') return;
+    const mc = mapCtx;
+    const MW = mapCanvas.width, MH = mapCanvas.height;
+
+    const dx = mapHeroTarget.x - mapHeroPos.x;
+    const dy = mapHeroTarget.y - mapHeroPos.y;
+    const d = Math.hypot(dx, dy);
+    if (d > 1.5) {
+      const step = Math.min(d, 9);
+      mapHeroPos.x += (dx / d) * step;
+      mapHeroPos.y += (dy / d) * step;
+    } else {
+      mapHeroPos.x = mapHeroTarget.x;
+      mapHeroPos.y = mapHeroTarget.y;
+      if (mapTraveling && mapTravelCallback) {
+        const cb = mapTravelCallback;
+        mapTravelCallback = null;
+        setTimeout(cb, 140);
+      }
+    }
+
+    const bands = [
+      { y0: 1275, y1: 1760, sky: ['#1a0b38', '#3a1859'], label: 'REGION 1 · NEON VALLEY (BOSS: NEON HYDRA)',      color: '#7df9ff' },
+      { y0: 845,  y1: 1275, sky: ['#381018', '#631d19'], label: 'REGION 2 · LAVA KINGDOM (BOSS: INFERNO TITAN)',  color: '#fb923c' },
+      { y0: 420,  y1: 845,  sky: ['#0c274d', '#1b4973'], label: 'REGION 3 · FROST CITADEL (BOSS: CRYO WYRM)',     color: '#7dd3fc' },
+      { y0: 0,    y1: 420,  sky: ['#0b0821', '#261442'], label: 'REGION 4 · ASTRAL ABYSS (BOSS: SHADOW OVERLORD)', color: '#c084fc' }
+    ];
+
+    bands.forEach(b => {
+      const g = mc.createLinearGradient(0, b.y0, 0, b.y1);
+      g.addColorStop(0, b.sky[0]);
+      g.addColorStop(1, b.sky[1]);
+      mc.fillStyle = g;
+      mc.fillRect(0, b.y0, MW, b.y1 - b.y0);
+
+      mc.fillStyle = 'rgba(0,0,0,0.42)';
+      mc.fillRect(0, b.y0, MW, 24);
+      mc.fillStyle = b.color;
+      mc.font = '900 9.5px system-ui';
+      mc.textAlign = 'center';
+      mc.fillText(b.label, MW / 2, b.y0 + 16);
+    });
+
+    for (let i = 0; i < 65; i++) {
+      const sx = (i * 97) % MW;
+      const sy = (i * 151 + t * 8) % MH;
+      mc.fillStyle = 'rgba(255,255,255,0.22)';
+      mc.beginPath();
+      mc.arc(sx, sy, 1.3, 0, Math.PI * 2);
+      mc.fill();
+    }
+
+    for (let i = 0; i < HUNT_LOCATIONS.length - 1; i++) {
+      const a = HUNT_LOCATIONS[i];
+      const b = HUNT_LOCATIONS[i + 1];
+      const pathUnlocked = b.id <= save.unlocked;
+
+      mc.save();
+      mc.strokeStyle = pathUnlocked ? '#ffd166' : 'rgba(255, 255, 255, 0.2)';
+      mc.lineWidth = pathUnlocked ? 5 : 3.5;
+      mc.setLineDash(pathUnlocked ? [] : [7, 7]);
+      mc.beginPath();
+      mc.moveTo(a.x, a.y);
+      const midX = (a.x + b.x) / 2 + (i % 2 === 0 ? 28 : -28);
+      const midY = (a.y + b.y) / 2;
+      mc.quadraticCurveTo(midX, midY, b.x, b.y);
+      mc.stroke();
+      mc.restore();
+    }
+
+    HUNT_LOCATIONS.forEach(loc => {
+      const unlocked = loc.id <= save.unlocked;
+      const selected = loc.id === save.selectedNode;
+      const stars = save.nodeStars[loc.id] || 0;
+      const r = loc.isBoss ? 24 : 18;
+
+      mc.save();
+      mc.translate(loc.x, loc.y);
+
+      if (selected) {
+        mc.strokeStyle = '#7df9ff';
+        mc.lineWidth = 3;
+        mc.beginPath();
+        mc.arc(0, 0, r + 6 + Math.sin(t * 7) * 3, 0, Math.PI * 2);
+        mc.stroke();
+      }
+
+      mc.fillStyle = !unlocked ? '#1e1938' : loc.isBoss ? '#be123c' : stars > 0 ? '#047857' : '#3b2878';
+      mc.strokeStyle = !unlocked ? 'rgba(255,255,255,0.22)' : loc.isBoss ? '#ffd166' : '#7df9ff';
+      mc.lineWidth = selected ? 3.5 : 2.2;
+      mc.beginPath();
+      mc.arc(0, 0, r, 0, Math.PI * 2);
+      mc.fill();
+      mc.stroke();
+
+      mc.font = loc.isBoss ? '19px system-ui' : '15px system-ui';
+      mc.textAlign = 'center';
+      mc.textBaseline = 'middle';
+      mc.fillText(unlocked ? loc.icon : '🔒', 0, 1);
+
+      mc.fillStyle = 'rgba(9, 5, 29, 0.88)';
+      mc.fillRect(-56, r + 5, 112, 16);
+
+      mc.fillStyle = unlocked ? '#fff' : '#8e86b0';
+      mc.font = '800 10px system-ui';
+      mc.fillText(`${loc.id}. ${loc.name}`, 0, r + 13);
+
+      if (unlocked && stars > 0) {
+        mc.font = '10px system-ui';
+        mc.fillText('⭐'.repeat(stars), 0, -r - 9);
+      }
+      mc.restore();
+    });
+
+    const hop = d > 2 ? Math.abs(Math.sin(t * 18)) * 9 : Math.sin(t * 5) * 2.5;
+    const skin = SKINS[save.skin] || SKINS[0];
+    mc.save();
+    mc.translate(mapHeroPos.x, mapHeroPos.y - 24 - hop);
+    mc.fillStyle = 'rgba(0,0,0,0.45)';
+    mc.beginPath();
+    mc.ellipse(0, 22 + hop, 12, 4, 0, 0, Math.PI * 2);
+    mc.fill();
+
+    mc.fillStyle = skin.color;
+    mc.beginPath();
+    mc.moveTo(-9, 2); mc.lineTo(9, 2); mc.lineTo(13, 18); mc.lineTo(-13, 18);
+    mc.fill();
+    mc.fillStyle = '#ffd0a0';
+    mc.beginPath();
+    mc.arc(0, -4, 9, 0, Math.PI * 2);
+    mc.fill();
+    mc.strokeStyle = '#ffd166';
+    mc.lineWidth = 2;
+    mc.stroke();
+    mc.restore();
+  }
+
+  /* =========================================================================
+     7. MATHEMATICAL SCALING, SPAWNING & COMBAT ENGINE
+     ========================================================================= */
+  function startGame(which = 'campaign', nodeId = null) {
+    mode = which;
+    if (which === 'campaign') {
+      const targetId = clamp(nodeId || save.selectedNode || save.unlocked, 1, HUNT_LOCATIONS.length);
+      currentHunt = HUNT_LOCATIONS[targetId - 1];
+      save.selectedNode = targetId;
+      zone = targetId;
+    } else {
+      currentHunt = HUNT_LOCATIONS[0];
+      zone = 1;
+    }
+    wave = 1;
+    score = 0;
+
+    // Difficulty: 0=Easy (7 HP), 1=Normal (5 HP), 2=Hard (3 HP) + Vitality upgrades
+    const baseLives = [7, 5, 3][save.settings.difficulty];
+    maxLives = baseLives + (save.heroStats.hp || 0);
+    lives = maxLives;
+
+    // Early zones (z=1..3) get a generous starter heart/energy boost on Zone 1-2
+    maxEnergy = 100 + (save.heroStats.regen || 0) * 10;
+    energy = maxEnergy;
+
+    clock = 0;
+    spawnClock = 0.55;
+    queue = [];
+    enemies = [];
+    enemyShots = [];
+    shots = [];
+    pickups = [];
+    particles = [];
+    rings = [];
+    texts = [];
+    boomerang = null;
+    drag = null;
+    pointerDown = false;
+
+    combo = 0;
+    comboTimer = 0;
+    feverTimer = 0;
+    hitStopTimer = 0;
+    shake = 0;
+    damageFlash = 0;
+    heroSquash = { sx: 1, sy: 1, aimAngle: -Math.PI / 2 };
+    coinsFromDrops = 0;
+    selectedWeapon = 0;
+    weaponCdLeft = 0;
+    timeLeft = which === 'time' ? 75 : 9999;
+
+    running = true;
+    paused = false;
+    app.classList.remove('fever');
+    $('menu').style.display = 'none';
+    $('mapScreen').style.display = 'none';
+    $('hud').style.display = 'block';
+    $('hudBottom').style.display = 'flex';
+    $('pause').style.display = 'block';
+    $('pause').textContent = 'Ⅱ';
+    renderWeaponButtons();
+
+    if (mode === 'campaign') {
+      toast(`${currentHunt.icon} ${currentHunt.name} — ${currentHunt.modText}`);
+    } else if (mode === 'time') {
+      toast('⏱️ 75s Time Attack — Build 6x Combo for FEVER!');
+    } else if (mode === 'bossrush') {
+      toast('👑 Boss Rush — Slice Boss Orbs & Watch Telegraphs!');
+    } else {
+      toast('♾️ Survival — Endless Waves!');
+    }
+    playTone(587.33, 0.14, 'triangle', 0.1, 880);
+  }
+
+  function nextWave() {
+    const z = zone;
+    const w = wave;
+
+    if (mode === 'bossrush') {
+      queue = ['boss'];
+      toast(`👑 BOSS WAVE ${w} INCOMING!`);
+      spawnClock = 0.7;
+      return;
+    }
+
+    // Forgiving early waves/zones, escalating smoothly
+    let count;
+    if (z === 1 && w === 1) count = 5;
+    else if (z <= 3) count = 5 + w * 2 + (z - 1);
+    else count = Math.min(28, 7 + w * 2 + Math.floor((z - 1) * 1.1));
+
+    queue = [];
+    for (let i = 0; i < count; i++) {
+      const r = Math.random();
+      if (z === 1 && w === 1) {
+        queue.push(r < 0.76 ? 'slime' : 'fast');
+      } else if (z <= 2) {
+        queue.push(r < 0.48 ? 'slime' : r < 0.78 ? 'fast' : 'shooter');
+      } else if (z <= 5) {
+        if (r < 0.34) queue.push('slime');
+        else if (r < 0.56) queue.push('fast');
+        else if (r < 0.74) queue.push('shooter');
+        else if (r < 0.88) queue.push('tank');
+        else queue.push('bomb');
+      } else {
+        if (r < 0.25) queue.push('slime');
+        else if (r < 0.45) queue.push('fast');
+        else if (r < 0.65) queue.push('shooter');
+        else if (r < 0.84) queue.push('tank');
+        else queue.push('bomb');
+      }
+    }
+
+    const isFinalCampaignWave = mode === 'campaign' && wave >= currentHunt.waves;
+    if ((isFinalCampaignWave && currentHunt.isBoss) || (mode !== 'campaign' && wave % 3 === 0)) {
+      queue.push('boss');
+      const bTitle = (mode === 'campaign' && currentHunt.bossName) ? currentHunt.bossName.toUpperCase() : 'OVERLORD';
+      toast(`⚠️ ${bTitle} INCOMING!`);
+    }
+
+    // Spawn interval: starts at 1.15s in Zone 1 and tightens down to 0.34s in high zones
+    spawnClock = Math.max(0.34, 1.15 - (z - 1) * 0.042 - (w - 1) * 0.05);
+  }
+
+  function enemyHpFormula(type, z, w, isMini = false) {
+    const baseHp = {
+      slime:   isMini ? 4 : 8,
+      fast:    6,
+      shooter: 11,
+      tank:    22,
+      bomb:    10,
+      boss:    130
+    };
+    const diffMult = [0.78, 1.0, 1.25][save.settings.difficulty];
+    const hp = Math.round(baseHp[type] * (1 + (z - 1) * 0.24 + (w - 1) * 0.14) * diffMult);
+    return Math.max(1, hp);
+  }
+
+  function enemySpeedFormula(type, z, w, isMini = false) {
+    const baseSpeed = {
+      slime:   isMini ? 52 : 36,
+      fast:    68,
+      shooter: 28,
+      tank:    20,
+      bomb:    32,
+      boss:    14
+    };
+    const speedDiffMult = [0.82, 1.0, 1.18][save.settings.difficulty];
+    const scale = 1 + Math.min(0.85, (z - 1) * 0.045 + (w - 1) * 0.04);
+    return baseSpeed[type] * scale * speedDiffMult;
+  }
+
+  function spawnEnemy(type, overrideX = null, overrideY = null, isMini = false) {
+    const z = mode === 'campaign' ? zone : Math.max(1, Math.floor((wave - 1) / 3) + 1);
+    const regionIdx = mode === 'campaign' ? currentHunt.region : ((z - 1) % 4);
+
+    const regionPalettes = [
+      { slime: '#4ade80', fast: '#facc15', shooter: '#c084fc', tank: '#60a5fa', bomb: '#fb7185', boss: '#ff2a6d' },
+      { slime: '#fb923c', fast: '#fde047', shooter: '#f43f5e', tank: '#94a3b8', bomb: '#ef4444', boss: '#f97316' },
+      { slime: '#38bdf8', fast: '#a5f3fc', shooter: '#818cf8', tank: '#bae6fd', bomb: '#f472b6', boss: '#06b6d4' },
+      { slime: '#a855f7', fast: '#e879f9', shooter: '#f43f5e', tank: '#6366f1', bomb: '#ec4899', boss: '#9333ea' }
+    ];
+    const pal = regionPalettes[regionIdx];
+
+    const radii = {
+      slime: isMini ? 12 : 18,
+      fast: 14,
+      shooter: 17,
+      tank: 25,
+      bomb: 19,
+      boss: 46
+    };
+    const basePts = {
+      slime: isMini ? 12 : 20,
+      fast: 30,
+      tank: 55,
+      shooter: 65,
+      bomb: 45,
+      boss: 600
+    };
+    const baseCoins = {
+      slime: isMini ? 2 : 4,
+      fast: 6,
+      tank: 11,
+      shooter: 10,
+      bomb: 9,
+      boss: 60
+    };
+
+    const hp = enemyHpFormula(type, z, wave, isMini);
+    const speed = enemySpeedFormula(type, z, wave, isMini);
+
+    enemies.push({
+      type,
+      isMini,
+      x: overrideX !== null ? overrideX : rand(38, W - 38),
+      y: overrideY !== null ? overrideY : -radii[type] - 10,
+      r: radii[type],
+      hp,
+      max: hp,
+      speed,
+      color: pal[type],
+      basePts: basePts[type],
+      baseCoins: baseCoins[type],
+      phase: rand(0, Math.PI * 2),
+      shield: type === 'tank' && (z >= 2 || Math.random() < 0.4),
+      chillTimer: 0,
+      burnTimer: 0,
+      burnDps: 0,
+      flash: 0,
+      squashX: 1,
+      squashY: 1,
+      telegraphTimer: 0,
+      attackCooldown: rand(1.6, 2.8),
+      enraged: false
+    });
+
+    if (type === 'boss') {
+      playTone(110, 0.45, 'sawtooth', 0.12, 55);
+    }
+  }
+
+  function burst(x, y, color, count = 14, speedMax = 210) {
+    for (let i = 0; i < count; i++) {
+      const a = rand(0, Math.PI * 2);
+      const v = rand(35, speedMax);
+      particles.push({
+        x, y,
+        vx: Math.cos(a) * v,
+        vy: Math.sin(a) * v,
+        life: rand(0.25, 0.65),
+        max: 0.65,
+        color,
+        size: rand(2.5, 5.5)
+      });
+    }
+  }
+
+  function spawnRing(x, y, color, maxR = 75, dur = 0.35) {
+    rings.push({ x, y, r: 8, maxR, color, life: dur, max: dur });
+  }
+
+  function floatText(t, x, y, color = '#ffe066', size = 15) {
+    texts.push({ t, x, y, color, size, life: 0.85 });
+  }
+
+  function spawnPickup(x, y, kind, value = 1) {
+    pickups.push({
+      x, y,
+      vx: rand(-80, 80),
+      vy: rand(-135, -60),
+      kind,
+      value,
+      age: 0,
+      life: 10
+    });
+  }
+
+  function registerComboHit() {
+    combo = Math.min(99, combo + 1);
+    comboTimer = COMBO_WINDOW;
+    if (combo >= 6) {
+      feverTimer = FEVER_DURATION;
+      if (!app.classList.contains('fever')) {
+        app.classList.add('fever');
+        playFeverFanfare();
+        toast('🔥 FEVER MODE! +25% FIRE RATE · 2X COINS!');
+        spawnRing(hero.x, hero.y, '#ffd166', 125, 0.5);
+      }
+    }
+  }
+
+  function getZoneScoreBonus() {
+    if (mode !== 'campaign') return 1.0;
+    if (currentHunt.id === 2) return 1.15;
+    if (currentHunt.id === 9) return 1.20;
+    if (currentHunt.id === 16) return 1.25;
+    if (currentHunt.id === 19) return 1.30;
+    return 1.0;
+  }
+
+  function getZoneCoinBonus() {
+    if (mode !== 'campaign') return 1.0;
+    if (currentHunt.id === 2) return 1.15;
+    if (currentHunt.id === 6) return 1.15;
+    if (currentHunt.id === 13) return 1.20;
+    if (currentHunt.id === 16) return 1.25;
+    if (currentHunt.id === 19) return 1.30;
+    return 1.0;
+  }
+
+  function killEnemy(e, fromExplosion = false) {
+    if (e.dead) return;
+    e.dead = true;
+    save.kills++;
+    registerComboHit();
+
+    // Combo multiplier: 1 + min(1.4, (combo - 1) * 0.12)
+    const comboMult = 1 + Math.min(1.4, Math.max(0, combo - 1) * 0.12);
+    const pts = Math.round(e.basePts * comboMult * getZoneScoreBonus());
+    score += pts;
+
+    // Coin drop math: baseCoins * (1 + (z - 1) * 0.12) * (fever ? 2 : 1)
+    const z = mode === 'campaign' ? zone : Math.max(1, Math.floor((wave - 1) / 3) + 1);
+    const feverMult = isFeverActive() ? 2 : 1;
+    const totalCoins = Math.max(1, Math.round(e.baseCoins * (1 + (z - 1) * 0.12) * feverMult * getZoneCoinBonus()));
+    const orbs = Math.min(6, Math.max(1, Math.ceil(totalCoins / 4)));
+    const perOrb = Math.ceil(totalCoins / orbs);
+    for (let i = 0; i < orbs; i++) spawnPickup(e.x, e.y, 'coin', perOrb);
+
+    if (e.type === 'boss') {
+      save.bosses++;
+      spawnPickup(e.x, e.y, 'gem', 2);
+      hitStopTimer = 0.035;
+      shake = 16;
+      spawnRing(e.x, e.y, '#ffd166', 145, 0.55);
+      burst(e.x, e.y, '#ff477e', 55, 290);
+      playTone(130, 0.35, 'sawtooth', 0.13, 45);
+    } else {
+      hitStopTimer = 0.022;
+      shake = Math.min(10, shake + 3);
+      spawnRing(e.x, e.y, e.color, e.r * 2.4, 0.28);
+      burst(e.x, e.y, e.color, 15, 200);
+      playTone(260 + Math.min(420, combo * 26), 0.09, 'triangle', 0.08, 420);
+    }
+
+    // Bomb enemies explode in 75px radius damaging nearby enemies
+    if (e.type === 'bomb' && !fromExplosion) {
+      const blastMult = (mode === 'campaign' && currentHunt.id === 4) ? 1.20 : 1.0;
+      const blastDmg = Math.max(4, Math.round(14 * (1 + (z - 1) * 0.2) * blastMult));
+      spawnRing(e.x, e.y, '#fb7185', 75, 0.32);
+      burst(e.x, e.y, '#fb7185', 22, 230);
+      enemies.forEach(other => {
+        if (!other.dead && other !== e && dist(e, other) <= 75 + other.r) {
+          applyDamage(other, blastDmg, { canCrit: false, fromExplosion: true });
+        }
+      });
+    }
+
+    // Slime (Zone 2+) splits into 2 mini-slimes once when defeated
+    if (e.type === 'slime' && !e.isMini && z >= 2) {
+      spawnEnemy('slime', clamp(e.x - 16, 25, W - 25), e.y, true);
+      spawnEnemy('slime', clamp(e.x + 16, 25, W - 25), e.y, true);
+    }
+
+    // Hearts & Energy Cells drops (extra chance in early zones 1-2)
+    const dropChance = z <= 2 ? 0.16 : 0.10;
+    if (Math.random() < dropChance) {
+      spawnPickup(e.x, e.y, Math.random() < 0.45 ? 'heart' : 'energy', 1);
+    }
+
+    floatText(`+${pts}${combo > 1 ? ` x${comboMult.toFixed(1)}` : ''}`, e.x, e.y - 12, isFeverActive() ? '#ffd166' : '#fff', e.type === 'boss' ? 21 : 14);
+    checkAchievements();
+  }
+
+  function getWeaponScaledDamage(wIdx) {
+    const w = WEAPONS[wIdx] || WEAPONS[0];
+    const tier = save.upgrades[wIdx] || 0; // 0..4
+    const upgradeMult = 1 + (0.25 * tier + 1.0 * tier);
+    const zoneBonus = (mode === 'campaign' && currentHunt.id === 7) ? 1.12
+      : (mode === 'campaign' && currentHunt.id === 18) ? 1.12 : 1.0;
+    return w.baseDmg * upgradeMult * zoneBonus;
+  }
+
+  function getWeaponScaledCooldown(wIdx) {
+    const w = WEAPONS[wIdx] || WEAPONS[0];
+    const tier = save.upgrades[wIdx] || 0; // 0..4
+    const cdMult = Math.max(0.65, 1 - 0.05 * tier);
+    const feverMult = isFeverActive() ? 0.75 : 1.0; // +25% fire rate in Fever Mode
+    return w.cd * cdMult * feverMult;
+  }
+
+  function applyDamage(e, amount, opts = {}) {
+    if (e.dead) return;
+    const { canCrit = true, forceCrit = false, critMult = 1.75, fromExplosion = false, knockback = 0 } = opts;
+
+    // Tank frontal/top shield arc blocks non-piercing front hits
+    if (e.shield && !fromExplosion) {
+      e.shield = false;
+      e.flash = 0.12;
+      e.squashX = 1.25;
+      e.squashY = 0.78;
+      spawnRing(e.x, e.y, '#7df9ff', e.r + 22, 0.25);
+      floatText('SHIELD BROKEN!', e.x, e.y - 14, '#7df9ff', 12);
+      playTone(760, 0.08, 'sine', 0.08, 420);
+      return;
+    }
+
+    // Ice Blaster chills to 42% speed for 2.4s & shatters chilled targets for +35% bonus
+    let chillBonusMult = 1.0;
+    if (e.chillTimer > 0 && !fromExplosion) {
+      chillBonusMult = 1.35;
+    }
+
+    const critChance = 0.10 + (save.heroStats.crit || 0) * 0.06
+      + (mode === 'campaign' && currentHunt.id === 3 ? 0.06 : 0)
+      + (mode === 'campaign' && (currentHunt.id === 12 || currentHunt.id === 18) ? 0.10 : 0);
+
+    const isCrit = forceCrit || (canCrit && Math.random() < critChance);
+    const mult = (isCrit ? critMult : 1.0) * chillBonusMult;
+    const finalDmg = Math.max(1, Math.round(amount * mult));
+
+    e.hp -= finalDmg;
+    e.flash = 0.1;
+    e.squashX = 1.22;
+    e.squashY = 0.8;
+    if (e.type !== 'boss') {
+      e.y -= Math.max(3, knockback);
+    }
+
+    if (e.hp <= 0) {
+      killEnemy(e, fromExplosion);
+    } else {
+      const label = forceCrit ? `RETURN CRIT ${finalDmg}!`
+        : isCrit ? `CRIT ${finalDmg}!`
+        : `${finalDmg}`;
+      const col = forceCrit ? '#ff85b3' : isCrit ? '#ffd166' : '#e2e8f0';
+      floatText(label, e.x + rand(-8, 8), e.y - 8, col, isCrit || forceCrit ? 15 : 12);
+      playTone(isCrit ? 540 : 215, 0.05, 'square', 0.05);
+    }
+  }
+
+  function fireWeaponAt(targetPt) {
+    if (!running || paused || weaponCdLeft > 0) return;
+    const w = WEAPONS[selectedWeapon] || WEAPONS[0];
+    if (energy < w.energyCost) {
+      toast('⚡ Low Energy! Use Boomerang (0 Energy)');
+      return;
+    }
+
+    weaponCdTotal = getWeaponScaledCooldown(selectedWeapon);
+    weaponCdLeft = weaponCdTotal;
+    energy = Math.max(0, energy - w.energyCost);
+
+    heroSquash.sx = 1.18;
+    heroSquash.sy = 0.84;
+    heroSquash.aimAngle = Math.atan2(targetPt.y - hero.y, targetPt.x - hero.x);
+
+    const dmg = getWeaponScaledDamage(selectedWeapon);
+    const ang = heroSquash.aimAngle;
+
+    const addShot = (a, speed, pierce, kind) => {
+      shots.push({
+        x: hero.x + Math.cos(a) * 20,
+        y: hero.y - 18,
+        vx: Math.cos(a) * speed,
+        vy: Math.sin(a) * speed,
+        damage: dmg,
+        critMult: w.critMult,
+        kind,
+        life: 1.55,
+        pierce,
+        hit: []
+      });
+    };
+
+    if (w.kind === 'return') {
+      let pts = (drag && drag.points && drag.points.length >= 2)
+        ? drag.points.slice()
+        : [{ x: hero.x, y: hero.y }, targetPt];
+      const outLen = pts.length;
+      pts.push({ x: hero.x, y: hero.y });
+      boomerang = {
+        points: pts,
+        outLen,
+        index: 1,
+        x: hero.x,
+        y: hero.y,
+        damage: dmg,
+        critMult: w.critMult,
+        speed: 960,
+        hitOut: [],
+        hitBack: []
+      };
+      
+    } else if (w.kind === 'arrow') {
+      addShot(ang, 820, 2, 'arrow');
+      
+    } else if (w.kind === 'bullet') {
+      addShot(ang, 920, 1, 'bullet');
+      
+    } else if (w.kind === 'spread') {
+      for (let i = -2; i <= 2; i++) {
+        addShot(ang + i * 0.14, 690, 1, 'spread');
+      }
+      
+    } else if (w.kind === 'rapid') {
+      addShot(ang + rand(-0.07, 0.07), 880, 1, 'rapid');
+      
+    } else if (w.kind === 'laser') {
+      addShot(ang, 1250, 4, 'laser');
+      
+    } else if (w.kind === 'ice') {
+      addShot(ang, 780, 1, 'ice');
+      
+    } else if (w.kind === 'plasma') {
+      addShot(ang, 630, 1, 'plasma');
+      
+    }
+    weaponSfx(w.kind);
+  }
+
+  /* =========================================================================
+     8. POINTER & TOUCH INPUT HANDLING
+     ========================================================================= */
+  function getCanvasPos(ev) {
+    const r = canvas.getBoundingClientRect();
+    return {
+      x: clamp((ev.clientX - r.left) / r.width * W, 10, W - 10),
+      y: clamp((ev.clientY - r.top) / r.height * H, 10, H - 35)
+    };
+  }
+
+  canvas.addEventListener('pointerdown', ev => {
+    if (!running || paused) return;
+    try { canvas.setPointerCapture(ev.pointerId); } catch (e) {}
+    const p = getCanvasPos(ev);
+    pointerDown = true;
+    pointerPosCurr = p;
+    heroSquash.aimAngle = Math.atan2(p.y - hero.y, p.x - hero.x);
+
+    if (selectedWeapon === 0) {
+      drag = { points: [{ x: hero.x, y: hero.y }, p] };
+    } else {
+      fireWeaponAt(p);
+    }
+  });
+
+  canvas.addEventListener('pointermove', ev => {
+    if (!running || paused) return;
+    const p = getCanvasPos(ev);
+    pointerPosCurr = p;
+    heroSquash.aimAngle = Math.atan2(p.y - hero.y, p.x - hero.x);
+    if (drag && selectedWeapon === 0) {
+      const prev = drag.points[drag.points.length - 1];
+      if (dist(p, prev) > 9 && drag.points.length < 80) {
+        drag.points.push(p);
+      }
+    }
+  });
+
+  function releasePointer() {
+    pointerDown = false;
+    if (drag && selectedWeapon === 0) {
+      fireWeaponAt(drag.points[drag.points.length - 1]);
+      drag = null;
+    }
+  }
+  canvas.addEventListener('pointerup', releasePointer);
+  canvas.addEventListener('pointercancel', () => { pointerDown = false; drag = null; });
+
+  /* =========================================================================
+     9. SIMULATION LOOP & TACTICAL INTERACTIONS
+     ========================================================================= */
+  function update(dt) {
+    if (hitStopTimer > 0) {
+      hitStopTimer -= dt;
+      return;
+    }
+
+    clock += dt;
+    weaponCdLeft = Math.max(0, weaponCdLeft - dt);
+
+    // Recover hero squash & stretch smoothly
+    heroSquash.sx += (1 - heroSquash.sx) * Math.min(1, dt * 14);
+    heroSquash.sy += (1 - heroSquash.sy) * Math.min(1, dt * 14);
+
+    // Hold-to-fire for non-boomerang weapons
+    if (pointerDown && selectedWeapon !== 0 && weaponCdLeft <= 0) {
+      fireWeaponAt(pointerPosCurr);
+    }
+
+    // Energy regeneration: +16/s base + Energy Reactor (+2.5/s per level) + Fever (+20%) + Zone modifiers
+    const zoneRegenMult = (mode === 'campaign')
+      ? (currentHunt.id === 1 ? 1.15 : currentHunt.id === 8 ? 1.15 : currentHunt.id === 14 ? 1.18 : currentHunt.id === 17 ? 1.22 : 1.0)
+      : 1.0;
+    const regenRate = (16 + (save.heroStats.regen || 0) * 2.5) * (isFeverActive() ? 1.2 : 1.0) * zoneRegenMult;
+    energy = Math.min(maxEnergy, energy + regenRate * dt);
+
+    // Combo decay & Fever timer
+    if (comboTimer > 0) {
+      comboTimer -= dt;
+      if (comboTimer <= 0) {
+        combo = 0;
+      }
+    }
+    if (feverTimer > 0) {
+      feverTimer -= dt;
+      if (feverTimer <= 0) {
+        feverTimer = 0;
+        app.classList.remove('fever');
+      }
+    }
+
+    // Time Attack clock
+    if (mode === 'time') {
+      timeLeft -= dt;
+      if (timeLeft <= 0) {
+        endGame('⏱️ TIME UP!');
+        return;
+      }
+    }
+
+    // Spawner queue
+    if (queue.length > 0) {
+      spawnClock -= dt;
+      if (spawnClock <= 0) {
+        spawnEnemy(queue.shift());
+        const z = mode === 'campaign' ? zone : Math.max(1, Math.floor((wave - 1) / 3) + 1);
+        spawnClock = Math.max(0.34, 1.15 - (z - 1) * 0.042 - (wave - 1) * 0.04);
+      }
+    }
+
+    // Update enemies, statuses & 0.65s telegraph counter-attacks
+    let activeBoss = null;
+    for (const e of enemies) {
+      if (e.dead) continue;
+      if (e.type === 'boss') activeBoss = e;
+
+      e.phase += dt * 3.2;
+      e.flash = Math.max(0, e.flash - dt);
+      e.chillTimer = Math.max(0, e.chillTimer - dt);
+      e.squashX += (1 - e.squashX) * Math.min(1, dt * 12);
+      e.squashY += (1 - e.squashY) * Math.min(1, dt * 12);
+
+      // Fire Bow burn DoT
+      if (e.burnTimer > 0) {
+        e.burnTimer -= dt;
+        e.hp -= e.burnDps * dt;
+        if (e.hp <= 0) {
+          killEnemy(e, false);
+          continue;
+        }
+      }
+
+      const moveMult = e.chillTimer > 0 ? 0.42 : 1.0;
+      const spd = e.speed * moveMult;
+
+      if (e.type === 'boss') {
+        e.y = Math.min(132, e.y + spd * dt);
+        e.x = clamp(200 + Math.sin(e.phase * 0.55) * 115, e.r + 12, W - e.r - 12);
+        if (e.hp < e.max * 0.5 && !e.enraged) {
+          e.enraged = true;
+          toast('💢 BOSS ENRAGED!');
+        }
+        if (e.telegraphTimer > 0) {
+          e.telegraphTimer -= dt;
+          if (e.telegraphTimer <= 0) {
+            const baseAng = Math.atan2(hero.y - e.y, hero.x - e.x);
+            for (let k = -1; k <= 1; k++) {
+              const a = baseAng + k * 0.25;
+              enemyShots.push({ x: e.x, y: e.y + e.r * 0.55, vx: Math.cos(a) * 175, vy: Math.sin(a) * 175, r: 7 });
+            }
+            playTone(320, 0.12, 'sawtooth', 0.08, 150);
+          }
+        } else {
+          e.attackCooldown -= dt * (e.enraged ? 1.35 : 1.0);
+          if (e.attackCooldown <= 0) {
+            e.attackCooldown = 2.5;
+            e.telegraphTimer = 0.65; // 0.65s readable charge telegraph
+          }
+        }
+      } else if (e.type === 'shooter') {
+        if (e.y < 240) e.y += spd * dt;
+        else e.y += spd * 0.22 * dt;
+        e.x = clamp(e.x + Math.sin(e.phase) * 32 * dt, e.r, W - e.r);
+
+        if (e.telegraphTimer > 0) {
+          e.telegraphTimer -= dt;
+          if (e.telegraphTimer <= 0) {
+            const a = Math.atan2(hero.y - e.y, hero.x - e.x);
+            enemyShots.push({ x: e.x, y: e.y + 12, vx: Math.cos(a) * 165, vy: Math.sin(a) * 165, r: 6 });
+            playTone(360, 0.09, 'triangle', 0.07, 180);
+          }
+        } else {
+          e.attackCooldown -= dt;
+          if (e.attackCooldown <= 0) {
+            e.attackCooldown = 2.8;
+            e.telegraphTimer = 0.65; // 0.65s telegraph ring before orb launch
+          }
+        }
+      } else {
+        e.y += spd * dt;
+        const sway = e.type === 'fast' ? 56 : 20;
+        e.x = clamp(e.x + Math.sin(e.phase) * sway * dt, e.r, W - e.r);
+      }
+    }
+
+    // Update enemy orbs (can be shot or boomerang-sliced mid-air for +25 pts!)
+    for (const orb of enemyShots) {
+      orb.x += orb.vx * dt;
+      orb.y += orb.vy * dt;
+      if (orb.y >= 595 || dist(orb, hero) < 26) {
+        orb.dead = true;
+        lives--;
+        damageFlash = 0.35;
+        heroSquash.sx = 1.25;
+        heroSquash.sy = 0.75;
+        shake = 12;
+        burst(orb.x, orb.y, '#c084fc', 12, 160);
+        playTone(105, 0.2, 'sawtooth', 0.11, 55);
+      }
+    }
+    enemyShots = enemyShots.filter(o => !o.dead && o.x > -20 && o.x < W + 20 && o.y < H + 20);
+
+    // Update player projectiles
+    for (const s of shots) {
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.life -= dt;
+
+      // Slice/shoot enemy orbs mid-air for +25 pts
+      for (const orb of enemyShots) {
+        if (!orb.dead && Math.hypot(orb.x - s.x, orb.y - s.y) < orb.r + 10) {
+          orb.dead = true;
+          score += 25;
+          burst(orb.x, orb.y, '#7df9ff', 9, 130);
+          floatText('+25 ORB SLICE!', orb.x, orb.y - 6, '#7df9ff', 11);
+          playTone(720, 0.07, 'sine', 0.07, 1020);
+        }
+      }
+
+      for (const e of enemies) {
+        if (e.dead || s.hit.includes(e)) continue;
+        if (Math.hypot(e.x - s.x, e.y - s.y) < e.r + 10) {
+          s.hit.push(e);
+
+          if (s.kind === 'ice') {
+            e.chillTimer = 2.4;
+          }
+          if (s.kind === 'arrow') {
+            e.burnTimer = 2.0;
+            e.burnDps = Math.max(e.burnDps, s.damage * 0.45);
+          }
+
+          const kb = s.kind === 'spread' ? 8 : 3;
+          applyDamage(e, s.damage, { canCrit: true, critMult: s.critMult, knockback: kb });
+
+          if (s.kind === 'plasma') {
+            spawnRing(s.x, s.y, '#e879f9', 68, 0.28);
+            burst(s.x, s.y, '#e879f9', 16, 190);
+            enemies.forEach(o => {
+              if (!o.dead && o !== e && dist(o, s) <= 68 + o.r) {
+                applyDamage(o, Math.round(s.damage * 0.65), { canCrit: false, fromExplosion: true });
+              }
+            });
+          }
+
+          if (--s.pierce <= 0) {
+            s.life = 0;
+            break;
+          }
+        }
+      }
+    }
+    shots = shots.filter(s => s.life > 0 && s.x > -35 && s.x < W + 35 && s.y > -35 && s.y < H + 35);
+
+    // Update Boomerang flight (2.0x RETURN CRIT on way back + slices orbs!)
+    if (boomerang) {
+      const b = boomerang;
+      let remain = b.speed * dt;
+      while (remain > 0 && boomerang) {
+        const pt = b.points[b.index];
+        const d = dist(b, pt);
+        const step = Math.min(remain, d, 12);
+        if (d > 0) {
+          b.x += (pt.x - b.x) / d * step;
+          b.y += (pt.y - b.y) / d * step;
+        }
+        remain -= step;
+
+        const isReturning = b.index >= b.outLen;
+        const hitList = isReturning ? b.hitBack : b.hitOut;
+
+        for (const orb of enemyShots) {
+          if (!orb.dead && Math.hypot(orb.x - b.x, orb.y - b.y) < orb.r + 16) {
+            orb.dead = true;
+            score += 25;
+            burst(orb.x, orb.y, '#ffd166', 9, 130);
+            floatText('+25 ORB SLICE!', orb.x, orb.y - 6, '#ffd166', 11);
+            playTone(740, 0.07, 'sine', 0.07, 1040);
+          }
+        }
+
+        for (const e of enemies) {
+          if (!e.dead && !hitList.includes(e) && Math.hypot(e.x - b.x, e.y - b.y) < e.r + 18) {
+            hitList.push(e);
+            if (mode === 'campaign' && currentHunt.id === 11) e.chillTimer = 2.0;
+            applyDamage(e, b.damage, {
+              canCrit: true,
+              forceCrit: isReturning,
+              critMult: b.critMult,
+              knockback: isReturning ? 6 : 3
+            });
+          }
+        }
+
+        if (d <= step) {
+          b.index++;
+          if (b.index >= b.points.length) boomerang = null;
+        }
+      }
+    }
+
+    // Physical bouncing pickups with Loot Magnet attraction
+    const magnetRadius = 90 + (save.heroStats.magnet || 0) * 28;
+    const magnetPullSpeed = 340 + (save.heroStats.magnet || 0) * 65;
+    for (const pk of pickups) {
+      pk.age += dt;
+      pk.life -= dt;
+      const dHero = dist(pk, hero);
+
+      if (pk.age > 0.32 && dHero < magnetRadius) {
+        pk.x += (hero.x - pk.x) / Math.max(1, dHero) * magnetPullSpeed * dt;
+        pk.y += (hero.y - pk.y) / Math.max(1, dHero) * magnetPullSpeed * dt;
+      } else {
+        pk.x += pk.vx * dt;
+        pk.y += pk.vy * dt;
+        pk.vy += 270 * dt;
+        if (pk.y > 580) {
+          pk.y = 580;
+          pk.vy *= -0.45;
+          pk.vx *= 0.72;
+        }
+      }
+
+      if (dHero < 32) {
+        pk.life = 0;
+        if (pk.kind === 'coin') {
+          save.coins += pk.value;
+          coinsFromDrops += pk.value;
+          playTone(880, 0.05, 'sine', 0.055, 1180);
+        } else if (pk.kind === 'gem') {
+          save.gems += pk.value;
+          floatText(`+${pk.value} 💎`, hero.x, hero.y - 35, '#7df9ff', 16);
+          playFeverFanfare();
+        } else if (pk.kind === 'heart') {
+          lives = Math.min(maxLives + 2, lives + 1);
+          floatText('+1 ❤️ HP', hero.x, hero.y - 35, '#ff6b9b', 15);
+          playTone(620, 0.12, 'triangle', 0.08, 880);
+        } else if (pk.kind === 'energy') {
+          energy = Math.min(maxEnergy, energy + 45);
+          floatText('+45 ⚡ ENERGY', hero.x, hero.y - 35, '#7df9ff', 14);
+          playTone(740, 0.12, 'sine', 0.08, 1040);
+        }
+      }
+    }
+    pickups = pickups.filter(p => p.life > 0);
+
+    for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; }
+    particles = particles.filter(p => p.life > 0);
+
+    for (const r of rings) {
+      r.life -= dt;
+      r.r = 8 + (r.maxR - 8) * (1 - r.life / r.max);
+    }
+    rings = rings.filter(r => r.life > 0);
+
+    for (const zt of texts) { zt.y -= 26 * dt; zt.life -= dt; }
+    texts = texts.filter(zt => zt.life > 0);
+
+    // Base defense breach check
+    enemies = enemies.filter(e => {
+      if (e.dead) return false;
+      if (e.y > 590) {
+        lives -= e.type === 'boss' ? 3 : 1;
+        damageFlash = 0.4;
+        heroSquash.sx = 1.25;
+        heroSquash.sy = 0.75;
+        shake = 14;
+        burst(e.x, 590, '#ff476e', 18, 190);
+        playTone(95, 0.24, 'sawtooth', 0.12, 48);
+        return false;
+      }
+      return true;
+    });
+
+    damageFlash = Math.max(0, damageFlash - dt);
+
+    // Boss HP Bar
+    if (activeBoss) {
+      $('bossBar').style.display = 'block';
+      const bTitle = (mode === 'campaign' && currentHunt.bossName) ? currentHunt.bossName.toUpperCase() : `OVERLORD W.${wave}`;
+      $('bossName').textContent = (activeBoss.enraged ? '💢 ENRAGED ' : '👑 ') + bTitle;
+      $('bossHpText').textContent = `${Math.max(0, Math.ceil(activeBoss.hp))} / ${activeBoss.max}`;
+      $('bossFill').style.width = `${clamp((activeBoss.hp / activeBoss.max) * 100, 0, 100)}%`;
+    } else {
+      $('bossBar').style.display = 'none';
+    }
+
+    if (lives <= 0) {
+      endGame('💥 BASE OVERRUN!');
+      return;
+    }
+
+    // Wave & Zone transition
+    if (queue.length === 0 && enemies.length === 0 && !boomerang) {
+      if (mode === 'campaign') {
+        if (wave >= currentHunt.waves) {
+          completeHuntZone();
+          return;
+        } else {
+          wave++;
+          nextWave();
+        }
+      } else {
+        wave++;
+        nextWave();
+      }
+    }
+
+    updateHud();
+  }
+
+  function completeHuntZone() {
+    running = false;
+    feverTimer = 0;
+    app.classList.remove('fever');
+
+    const hpRatio = lives / maxLives;
+    const starsEarned = hpRatio >= 0.75 ? 3 : hpRatio >= 0.4 ? 2 : 1;
+    const prevStars = save.nodeStars[currentHunt.id] || 0;
+    const isFirstClear = prevStars === 0;
+
+    save.nodeStars[currentHunt.id] = Math.max(prevStars, starsEarned);
+    const nextNodeId = Math.min(HUNT_LOCATIONS.length, currentHunt.id + 1);
+    save.unlocked = Math.max(save.unlocked, nextNodeId);
+    save.selectedNode = nextNodeId;
+
+    const clearCoins = isFirstClear ? currentHunt.rewardCoins : Math.round(currentHunt.rewardCoins * 0.45);
+    const clearGems = isFirstClear ? currentHunt.rewardGems : 0;
+    save.coins += clearCoins;
+    save.gems += clearGems;
+    save.best = Math.max(save.best, score);
+    persist();
+    playFeverFanfare();
+
+    $('hud').style.display = 'none';
+    $('hudBottom').style.display = 'none';
+    $('bossBar').style.display = 'none';
+    $('pause').style.display = 'none';
+
+    openModal('🎉 ZONE CLEARED!', `
+      <div style="text-align:center;padding:8px 0">
+        <div style="font-size:28px;margin-bottom:6px">${'⭐'.repeat(starsEarned)}${'☆'.repeat(3 - starsEarned)}</div>
+        <h3 style="margin:4px 0;font-size:17px;color:#fff">${currentHunt.icon} ${currentHunt.name} Complete!</h3>
+        <p class="muted">Score: <b>${score}</b> · Base Integrity: <b>${lives}/${maxLives} ❤️</b></p>
+        <div class="item" style="justify-content:space-around;font-weight:900">
+          <span>🪙 +${clearCoins} Zone</span>
+          <span>🪙 +${coinsFromDrops} Drops</span>
+          ${clearGems > 0 ? `<span style="color:#7df9ff">💎 +${clearGems}</span>` : ''}
+        </div>
+        <div style="display:flex;gap:8px;margin-top:14px">
+          <button id="victoryMapBtn" class="secondary" style="flex:1">🗺️ World Map</button>
+          <button id="victoryNextBtn" style="flex:1">${currentHunt.id < 20 ? '➡️ Next Zone' : '🏆 Replay Zone 20'}</button>
+        </div>
+      </div>
+    `);
+
+    $('victoryMapBtn').onclick = () => { closeModal(); openWorldMap(nextNodeId); };
+    $('victoryNextBtn').onclick = () => { closeModal(); startGame('campaign', nextNodeId); };
+  }
+
+  function updateHud() {
+    $('stage').textContent = mode === 'campaign'
+      ? `Z${currentHunt.id} · W${wave}/${currentHunt.waves}`
+      : mode === 'time' ? `⏱ ${Math.ceil(timeLeft)}s` : `WAVE ${wave}`;
+    $('score').textContent = '⭐ ' + score;
+    $('health').textContent = '❤️'.repeat(Math.max(0, lives));
+    $('power').textContent = `⚡ ${Math.round(energy)}%`;
+    $('wallet').textContent = '🪙 ' + save.coins;
+
+    const cWrap = $('comboWrap');
+    if (isFeverActive()) {
+      cWrap.style.display = 'block';
+      $('comboLabel').textContent = `🔥 FEVER ${feverTimer.toFixed(1)}s · ${combo}x`;
+      $('comboFill').style.width = `${clamp((feverTimer / FEVER_DURATION) * 100, 0, 100)}%`;
+    } else if (combo >= 2 && comboTimer > 0) {
+      cWrap.style.display = 'block';
+      $('comboLabel').textContent = `⚡ ${combo}x COMBO`;
+      $('comboFill').style.width = `${clamp((comboTimer / COMBO_WINDOW) * 100, 0, 100)}%`;
+    } else {
+      cWrap.style.display = 'none';
+    }
+  }
+
+  function endGame(reason) {
+    running = false;
+    feverTimer = 0;
+    app.classList.remove('fever');
+    save.best = Math.max(save.best, score);
+    const completionBonus = Math.floor(score / 100);
+    save.coins += completionBonus;
+    persist();
+    saveHud();
+
+    $('hud').style.display = 'none';
+    $('hudBottom').style.display = 'none';
+    $('bossBar').style.display = 'none';
+    $('pause').style.display = 'none';
+
+    const totalRunCoins = coinsFromDrops + completionBonus;
+    openModal('📊 RUN SUMMARY', `
+      <div style="text-align:center;padding:8px 0">
+        <h3 style="margin:4px 0;font-size:17px;color:#ff85a8">${reason}</h3>
+        <p class="muted">Final Score: <b>${score}</b> · Best: <b>${save.best}</b></p>
+        <div class="item" style="justify-content:space-around;font-weight:900">
+          <span>🪙 +${coinsFromDrops} Drops</span>
+          <span>🪙 +${completionBonus} Bonus</span>
+          <span style="color:#ffd166">Total: +${totalRunCoins} 🪙</span>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:14px">
+          <button id="sumMenuBtn" class="secondary" style="flex:1">${mode === 'campaign' ? '🗺️ World Map' : '🏠 Menu'}</button>
+          <button id="sumRetryBtn" style="flex:1">🔄 Play Again</button>
+        </div>
+      </div>
+    `);
+
+    $('sumMenuBtn').onclick = () => {
+      closeModal();
+      if (mode === 'campaign') openWorldMap(currentHunt.id);
+      else showMenu();
+    };
+    $('sumRetryBtn').onclick = () => {
+      closeModal();
+      startGame(mode, mode === 'campaign' ? currentHunt.id : null);
+    };
+  }
+
+  /* =========================================================================
+     10. LAYERED ARENA RENDERING & ANIMATION POLISH
+     ========================================================================= */
+  function drawBackground(t) {
+    const regionIdx = mode === 'campaign' ? currentHunt.region : (Math.floor((wave - 1) / 3) % WORLDS.length);
+    const world = WORLDS[regionIdx];
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, world.sky[0]);
+    g.addColorStop(0.58, world.sky[1]);
+    g.addColorStop(1, world.sky[2]);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+
+    // Atmospheric particles per region
+    for (let i = 0; i < 42; i++) {
+      let x = (i * 83) % W;
+      let y = (i * 137 + t * (14 + (i % 3) * 8)) % 540;
+      if (regionIdx === 1) {
+        y = 540 - ((i * 137 + t * 38) % 540);
+        ctx.fillStyle = 'rgba(251, 146, 60, 0.72)';
+      } else if (regionIdx === 2) {
+        x = (x + Math.sin(t * 1.5 + i) * 22 + W) % W;
+        ctx.fillStyle = 'rgba(224, 242, 254, 0.75)';
+      } else {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+      }
+      ctx.beginPath();
+      ctx.arc(x, y, 1.2 + (i % 2) * 0.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Parallax ridge
+    ctx.fillStyle = world.ground;
+    ctx.beginPath();
+    ctx.moveTo(0, 540);
+    for (let x = 0; x <= W; x += 40) {
+      ctx.lineTo(x, 515 + Math.sin(x * 0.03 + t * 0.35) * 18);
+    }
+    ctx.lineTo(W, H);
+    ctx.lineTo(0, H);
+    ctx.fill();
+
+    drawCastle(t, regionIdx);
+    // Base defense line
+    ctx.fillStyle = isFeverActive() ? 'rgba(255, 209, 102, 0.35)' : 'rgba(125, 249, 255, 0.18)';
+    for (let i = 0; i < 8; i++) ctx.fillRect(i * 52 + 4, 590, 38, 3);
+  }
+
+
+  /* ===== PRO VISUAL + AUDIO LAYER ===== */
+  function bbLine(c,w,a,b,cx,cy,d,e){ctx.strokeStyle=c;ctx.lineWidth=w;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(a,b);ctx.quadraticCurveTo(cx,cy,d,e);ctx.stroke();}
+  function bbPoly(col,...p){ctx.fillStyle=col;ctx.beginPath();for(let i=0;i<p.length;i+=2)ctx.lineTo(p[i],p[i+1]);ctx.fill();}
+  function bbOval(a,b,w,h,col){ctx.fillStyle=col;ctx.beginPath();ctx.ellipse(a,b,Math.max(.1,w),Math.max(.1,h),0,0,7);ctx.fill();}
+  function bbShade(a,b,r,col){const g=ctx.createRadialGradient(a-r*.4,b-r*.45,r*.05,a,b,r*1.15);g.addColorStop(0,'#fff');g.addColorStop(.3,col);g.addColorStop(.72,col);g.addColorStop(1,'#1b0b33');return g;}
+  function bbNoise(l,v,f,type='lowpass',d=0){
+    if(!save.settings.sound)return;
+    try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;audioCtx=audioCtx||new AC();if(audioCtx.state==='suspended')audioCtx.resume();
+      const b=audioCtx.createBuffer(1,Math.floor(audioCtx.sampleRate*l),audioCtx.sampleRate),a=b.getChannelData(0);
+      for(let i=0;i<a.length;i++)a[i]=(Math.random()*2-1)*Math.pow(1-i/a.length,2);
+      const src=audioCtx.createBufferSource(),fl=audioCtx.createBiquadFilter(),g=audioCtx.createGain();
+      src.buffer=b;fl.type=type;fl.frequency.value=f;g.gain.value=v;src.connect(fl).connect(g).connect(audioCtx.destination);src.start(audioCtx.currentTime+d);}catch(e){}
+  }
+  function weaponSfx(k){
+    if(k==='return'){for(let i=0;i<5;i++)bbNoise(.13,.4,700+i%2*500,'bandpass',i*.13);}
+    else if(k==='arrow'){bbNoise(.08,.25,3500,'highpass');playTone(330,.3,'triangle',.1,110);}
+    else if(k==='bullet'){bbNoise(.14,.5,2200);playTone(160,.1,'sine',.14,45);}
+    else if(k==='spread'){bbNoise(.35,.7,900);playTone(110,.2,'sine',.16,40);bbNoise(.05,.2,2500,'highpass',.38);bbNoise(.05,.2,1800,'highpass',.5);}
+    else if(k==='rapid'){bbNoise(.09,.35,3000);playTone(140,.06,'sine',.1,60);}
+    else if(k==='laser'){playTone(1800,.25,'sawtooth',.07,90);bbNoise(.15,.15,3000,'highpass');}
+    else if(k==='ice'){playTone(900,.2,'triangle',.08,1400);bbNoise(.12,.2,5000,'highpass');}
+    else if(k==='plasma'){playTone(120,.35,'sawtooth',.12,50);playTone(400,.3,'sine',.07,180);}
+  }
+  const GUNLOOK={bullet:['#94a3b8',36,'#fde68a'],spread:['#f97316',48,'#fdba74'],rapid:['#475569',54,'#fde047'],laser:['#22d3ee',58,'#67e8f9'],ice:['#7dd3fc',54,'#e0f2fe'],plasma:['#c084fc',56,'#e9d5ff']};
+  function drawCastle(t,regionIdx){
+    if(regionIdx!==1){ctx.shadowColor='#fff3c4';ctx.shadowBlur=40;ctx.fillStyle='#fff3c4';ctx.beginPath();ctx.arc(316,112,34,0,7);ctx.fill();ctx.shadowBlur=0;ctx.fillStyle='#e8d9a0';ctx.beginPath();ctx.arc(305,103,7,0,7);ctx.arc(326,124,5,0,7);ctx.fill();}
+    ctx.fillStyle='#2b2450';ctx.fillRect(0,652,W,H-652);
+    for(let i=0;i<10;i++){ctx.fillStyle=i%2?'#4a4378':'#554d88';ctx.fillRect(i*40,652,39,22);ctx.fillStyle='#4a4378';ctx.fillRect(i*40+6,642,26,12);}
+    for(const x of[34,W-34]){ctx.fillStyle='#4a3222';ctx.fillRect(x-4,664,8,30);ctx.shadowColor='#ff9f1c';ctx.shadowBlur=30;bbOval(x,654+Math.sin(t*14+x),9,15,'#ff9f1c');bbOval(x,658,4,8,'#fff3a0');ctx.shadowBlur=0;}
+  }
+
+  function drawHero(t) {
+    const skin = SKINS[save.skin] || SKINS[0], w = WEAPONS[selectedWeapon] || WEAPONS[0];
+    const bob = Math.sin(t * 3) * 2, wv = Math.sin(t * 5) * 8, a = heroSquash.aimAngle, c = Math.cos(a), sn = Math.sin(a);
+    const frac = weaponCdTotal > 0 ? clamp(weaponCdLeft / weaponCdTotal, 0, 1) : 0, kick = clamp((frac - 0.7) / 0.3, 0, 1);
+    ctx.save();
+    ctx.translate(hero.x, hero.y + bob);
+    if (weaponCdLeft > 0 && weaponCdTotal > 0) {
+      ctx.strokeStyle = 'rgba(125,249,255,0.55)'; ctx.lineWidth = 3; ctx.beginPath();
+      ctx.arc(0, 14, 40, -Math.PI / 2, -Math.PI / 2 + (1 - frac) * Math.PI * 2); ctx.stroke();
+    }
+    ctx.scale(heroSquash.sx, heroSquash.sy);
+    bbOval(0, 54, 34, 7, 'rgba(0,0,0,.4)');
+    bbPoly(skin.color, -14, -4, 14, -4, 34 + wv / 2, 46, 8, 38, -10, 48, -34 + wv, 42);
+    for (const k of [-1, 1]) { bbLine('#1e2a5a', 13, k * 9, 26, k * 12, 36, k * 13, 46); bbOval(k * 15, 50, 11, 6, '#7a4a21'); }
+    bbOval(0, 15, 19, 22, bbShade(0, 15, 22, '#2f80ed'));
+    ctx.fillStyle = skin.trim; ctx.fillRect(-18, 23, 36, 6); ctx.fillStyle = '#fff3a0'; ctx.beginPath(); ctx.arc(0, 26, 5, 0, 7); ctx.fill();
+    ctx.fillStyle = bbShade(0, -23, 24, '#ffcf99'); ctx.beginPath(); ctx.arc(0, -23, 22, 0, 7); ctx.fill();
+    bbPoly('#3a1f14', -23, -25, -18, -47, -4, -42, 4, -53, 12, -42, 23, -43, 23, -24, 10, -34, -8, -31);
+    bbLine(skin.color, 8, -22, -31, 0, -38, 22, -31); bbLine(skin.color, 6, -21, -30, -34, -28 + wv / 2, -42, -18 + wv);
+    const blink = t % 3 < 0.12;
+    for (const k of [-1, 1]) {
+      bbOval(k * 8, -20, 5, blink ? 1 : 6, '#fff');
+      if (!blink) { ctx.fillStyle = '#14213d'; ctx.beginPath(); ctx.arc(k * 8 + c * 2, -19 + sn * 2, 3.2, 0, 7); ctx.fill(); }
+      bbLine('#3a1f14', 3, k * 14, -30, k * 9, -30, k * 3, -27); bbOval(k * 14, -12, 4, 2.5, 'rgba(255,122,138,.5)');
+    }
+    bbLine('#8a2c1d', 2.5, -5, -10, 0, -6, 6, -11);
+    // arms + weapon
+    const at = (d, o = 0) => [c * d - sn * o, 2 + sn * d + c * o];
+    const limb = (k, p) => { bbLine('#2f80ed', 10, k * 15, 7, (k * 15 + p[0]) / 2 + k * 8, (7 + p[1]) / 2 + 8, p[0], p[1]); ctx.fillStyle = '#ffd2a1'; ctx.beginPath(); ctx.arc(p[0], p[1], 6.5, 0, 7); ctx.fill(); };
+    if (w.kind === 'return') {
+      limb(-1, [-27, 27]); limb(1, boomerang ? [24, -34] : [34, 1]);
+      if (!boomerang) { ctx.save(); ctx.translate(36, 0); ctx.rotate(-.5); ctx.strokeStyle = '#ffe066'; ctx.lineWidth = 9; ctx.lineCap = ctx.lineJoin = 'round'; ctx.shadowColor = '#ffe066'; ctx.shadowBlur = 18; ctx.beginPath(); ctx.moveTo(-17, 9); ctx.lineTo(0, -10); ctx.lineTo(17, 9); ctx.stroke(); ctx.restore(); }
+    } else if (w.kind === 'arrow') {
+      const pull = 1 - frac, d = 22 - 18 * pull;
+      ctx.save(); ctx.translate(0, 2); ctx.rotate(a);
+      bbLine('#c8873c', 5, 24, -28, 52, 0, 24, 28); bbLine('#fff', 1.5, 24, -28, d, 0, 24, 28);
+      if (pull > .4) { bbLine('#fb923c', 3, d, 0, d + 20, 0, d + 36, 0); bbPoly('#fde68a', d + 46, 0, d + 33, -7, d + 33, 7); }
+      ctx.restore(); limb(-1, at(36)); limb(1, at(d));
+    } else {
+      const L = GUNLOOK[w.kind] || GUNLOOK.bullet, len = L[1], r = kick * 8;
+      ctx.save(); ctx.translate(0, 2); ctx.rotate(a); ctx.translate(-r, 0);
+      bbPoly('#7a4a21', 8, 0, 18, 0, 14, 17, 5, 15);
+      if (len > 40) bbPoly('#7a4a21', -12, -4, 10, -5, 10, 4, -10, 12);
+      ctx.fillStyle = L[0]; ctx.fillRect(6, -9, len - 14, 12); ctx.fillStyle = '#1e293b'; ctx.fillRect(len - 10, -8, 14, w.kind === 'spread' ? 10 : 6);
+      if (w.kind === 'rapid') bbPoly('#1e293b', 26, 3, 36, 3, 40, 20, 30, 20);
+      if (w.kind === 'laser' || w.kind === 'plasma') { ctx.shadowColor = L[2]; ctx.shadowBlur = 14; bbOval(len - 20, -3, 6, 3, L[2]); ctx.shadowBlur = 0; }
+      if (kick > .5) { const m = len + 5; bbPoly(L[2], m, -5, m + 14, -14, m + 11, -6, m + 28, -4, m + 11, 2, m + 15, 10, m, 2); }
+      ctx.restore(); limb(-1, at(12 - r, 8)); limb(1, at(len - 18 - r, 5));
+    }
+    ctx.restore();
+  }
+
+
+  function drawEnemy(e, t) {
+    ctx.save();
+    ctx.translate(e.x, e.y);
+    if (e.telegraphTimer > 0) {
+      const p = 1 - e.telegraphTimer / 0.65;
+      ctx.strokeStyle = '#ff4389'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, e.r + 16 * (1 - p) + 4, 0, Math.PI * 2); ctx.stroke();
+    }
+    const r = e.r, s = Math.sin(t * 8 + e.phase), col = e.flash > 0 ? '#ffffff' : e.color;
+    bbOval(0, r * 1.15, r * .8, r * .18, 'rgba(0,0,0,.33)');
+    ctx.scale(e.squashX, e.squashY);
+    for (const k of [-1, 1]) bbOval(k * r * .5, r * .85 + k * s * 3, r * .3, r * .2, e.color);
+    if (e.type === 'boss' || e.type === 'tank') for (const k of [-1, 1]) bbPoly('#fff1c9', k * r * .75, -r * .5, k * r * 1.15, -r * 1.45, k * r * .25, -r * .9);
+    if (e.type === 'fast') for (const k of [-1, 1]) bbPoly('#fde68a', k * r * .8, 0, k * r * 1.8, -r * .6 + s * 8, k * r * 1.3, r * .4);
+    ctx.shadowColor = e.color; ctx.shadowBlur = 16;
+    bbOval(0, 0, r * (1 + s * .05), r * (1 - s * .05), bbShade(0, 0, r, col));
+    ctx.shadowBlur = 0;
+    if (e.chillTimer > 0) bbOval(0, 0, r, r, 'rgba(125,211,252,.38)');
+    else if (e.burnTimer > 0) bbOval(0, 0, r, r, 'rgba(251,146,60,.38)');
+    if (e.type === 'bomb') { bbLine('#d6a35c', 4, 0, -r, r * .3, -r * 1.5, r * .7, -r * 1.3); ctx.fillStyle = '#ffb300'; ctx.beginPath(); ctx.arc(r * .7, -r * 1.3, 4 + s * 2, 0, 7); ctx.fill(); }
+    for (const k of [-1, 1]) {
+      bbOval(k * r * .36, -r * .15, r * .26, r * .3, '#fff');
+      ctx.fillStyle = '#14002b'; ctx.beginPath(); ctx.arc(k * r * .32, -r * .05, r * .13, 0, 7); ctx.fill();
+      bbLine('#1b0b33', r * .12, k * r * .65, -r * .6, k * r * .4, -r * .45, k * r * .12, -r * .36);
+    }
+    bbOval(0, r * .42, r * .38, r * .22, '#2b0016');
+    for (const k of [-1, 1]) bbPoly('#fff', k * r * .28, r * .27, k * r * .12, r * .25, k * r * .2, r * .47);
+    if (e.shield) { ctx.strokeStyle = '#7df9ff'; ctx.lineWidth = 3; ctx.shadowColor = '#7df9ff'; ctx.shadowBlur = 10; ctx.beginPath(); ctx.arc(0, 0, r + 7, 0, 7); ctx.stroke(); ctx.shadowBlur = 0; }
+    ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(-r, r + 8, r * 2, 4);
+    ctx.fillStyle = '#ff4b7d'; ctx.fillRect(-r, r + 8, r * 2 * clamp(e.hp / e.max, 0, 1), 4);
+    ctx.restore();
+  }
+
+  function render(t) {
+    ctx.save();
+    if (shake > 0 && save.settings.shake) {
+      ctx.translate(rand(-shake, shake), rand(-shake, shake));
+      shake = Math.max(0, shake - 1.2);
+    }
+
+    drawBackground(t);
+    enemies.forEach(e => drawEnemy(e, t));
+
+    // Enemy Attack Orbs
+    enemyShots.forEach(orb => {
+      ctx.save();
+      ctx.fillStyle = '#d946ef';
+      ctx.beginPath();
+      ctx.arc(orb.x, orb.y, orb.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fdf4ff';
+      ctx.beginPath();
+      ctx.arc(orb.x, orb.y, orb.r * 0.45, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+
+    // Player Projectiles
+    shots.forEach(s => {
+      ctx.save();
+      ctx.strokeStyle = s.kind === 'ice' ? '#7dd3fc'
+        : s.kind === 'plasma' ? '#e879f9'
+        : s.kind === 'arrow' ? '#fb923c'
+        : s.kind === 'laser' ? '#7df9ff'
+        : '#fde047';
+      ctx.lineWidth = s.kind === 'laser' ? 6 : 4;
+      ctx.beginPath();
+      ctx.moveTo(s.x - s.vx * 0.025, s.y - s.vy * 0.025);
+      ctx.lineTo(s.x, s.y);
+      ctx.stroke();
+      ctx.restore();
+    });
+
+    // Boomerang
+    if (boomerang) {
+      const returning = boomerang.index >= boomerang.outLen;
+      ctx.save();
+      ctx.translate(boomerang.x, boomerang.y);
+      ctx.rotate(t * 16);
+      ctx.strokeStyle = returning ? '#ff4389' : '#fde047';
+      ctx.lineWidth = 7;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-14, 8); ctx.lineTo(0, -10); ctx.lineTo(14, 8);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Boomerang Drawn Curve Preview
+    if (drag && drag.points.length > 1) {
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 3.5;
+      ctx.setLineDash([7, 6]);
+      ctx.beginPath();
+      drag.points.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Pickups
+    pickups.forEach(pk => {
+      if (pk.life < 2 && Math.floor(t * 12) % 2 === 0) return;
+      ctx.font = '14px system-ui';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const icon = pk.kind === 'coin' ? '🪙' : pk.kind === 'gem' ? '💎' : pk.kind === 'heart' ? '❤️' : '⚡';
+      ctx.fillText(icon, pk.x, pk.y);
+    });
+
+    // Shockwave Rings
+    rings.forEach(r => {
+      ctx.save();
+      ctx.globalAlpha = clamp(r.life / r.max, 0, 1);
+      ctx.strokeStyle = r.color;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    });
+
+    // Particles
+    particles.forEach(p => {
+      ctx.globalAlpha = clamp(p.life / p.max, 0, 1);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+
+    drawHero(t);
+
+    // Floating Popups
+    texts.forEach(zt => {
+      ctx.globalAlpha = clamp(zt.life, 0, 1);
+      ctx.fillStyle = zt.color;
+      ctx.font = `900 ${zt.size}px system-ui`;
+      ctx.textAlign = 'center';
+      ctx.fillText(zt.t, zt.x, zt.y);
+    });
+    ctx.globalAlpha = 1;
+
+    if (damageFlash > 0) {
+      ctx.fillStyle = `rgba(255, 42, 109, ${damageFlash * 0.45})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    ctx.restore();
+  }
+
+  /* APK_OPT: sharp high-DPI canvas, pause on background, no context menu */
+  const DPR = Math.min(2, window.devicePixelRatio || 1);
+  canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+  document.addEventListener('contextmenu', ev => ev.preventDefault());
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      if (running && !paused && $('pause').style.display === 'block') $('pause').click();
+      try { audioCtx && audioCtx.suspend(); } catch (e) {}
+    } else { try { audioCtx && audioCtx.resume(); } catch (e) {} }
+  });
+  function loop(ms) {
+    const dt = Math.min(0.033, (ms - last) / 1000 || 0);
+    last = ms;
+    const t = ms / 1000;
+
+    if (running && !paused) update(dt);
+
+    ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+    if ($('mapScreen').style.display === 'flex') {
+      renderWorldMap(t);
+    } else {
+      render(t);
+    }
+
+    if (toastTimer > 0) {
+      toastTimer -= dt;
+      if (toastTimer <= 0) $('toast').classList.remove('show');
+    }
+    requestAnimationFrame(loop);
+  }
+
+  /* =========================================================================
+     11. SHOP, MISSIONS & SETTINGS MODALS
+     ========================================================================= */
+  function openShop() {
+    let html = `<p class="muted">Coins: <b>🪙 ${save.coins}</b> · Upgrade Hero Cores (Lv 0–5) & Weapons (Lv 0–4)!</p>`;
+    html += `<h3>⚡ Hero Core Upgrades</h3>`;
+
+    const statDefs = [
+      { key: 'hp',     name: '❤️ Vitality',         desc: '+1 Max HP per level',                        base: 140 },
+      { key: 'regen',  name: '⚡ Energy Reactor',   desc: '+2.5/s Energy Regen & +10 Max Energy/lv',     base: 120 },
+      { key: 'crit',   name: '🎯 Precision Crit',   desc: '+6% Critical Hit Chance (1.75x dmg)',         base: 150 },
+      { key: 'magnet', name: '🧲 Loot Magnet',      desc: '+28px Magnetic Pull Radius & Faster Pull',    base: 110 }
+    ];
+
+    statDefs.forEach(st => {
+      const lv = save.heroStats[st.key] || 0;
+      const price = st.base * (lv + 1);
+      html += `
+        <div class="item">
+          <div><b>${st.name} (Lv.${lv}/5)</b><small>${st.desc}</small></div>
+          <button data-stat="${st.key}" ${lv >= 5 || save.coins < price ? 'disabled' : ''}>
+            ${lv >= 5 ? 'MAX' : '🪙 ' + price}
+          </button>
+        </div>`;
+    });
+
+    html += `<h3>⚔️ Weapons (4 Upgrade Tiers)</h3>`;
+    WEAPONS.forEach((w, i) => {
+      const owned = save.owned.includes(i);
+      const tier = save.upgrades[i] || 0; // 0..4
+      const price = owned ? 130 * (tier + 1) : w.cost;
+      const dmgNow = getWeaponScaledDamage(i).toFixed(1);
+      const cdNow = getWeaponScaledCooldown(i).toFixed(2);
+      html += `
+        <div class="item">
+          <div><b>${w.icon} ${w.name}</b><small>${w.role} · DMG ${dmgNow} · CD ${cdNow}s ${owned ? `(Tier ${tier}/4)` : ''}</small></div>
+          <button data-buy="${i}" ${(!owned && save.coins < w.cost) || (owned && (tier >= 4 || save.coins < price)) ? 'disabled' : ''}>
+            ${owned ? (tier >= 4 ? 'MAX' : '⬆ ' + price) : '🪙 ' + w.cost}
+          </button>
+        </div>`;
+    });
+
+    html += `<h3>🎭 Hero Skins</h3>`;
+    SKINS.forEach((s, i) => {
+      const own = save.ownedSkins.includes(i);
+      html += `
+        <div class="item">
+          <div><b>${s.name}</b><small>${own ? 'Unlocked' : 'Hero Cape Appearance'}</small></div>
+          <button data-skin="${i}" ${!own && save.coins < s.cost ? 'disabled' : ''}>
+            ${i === save.skin ? 'Equipped' : own ? 'Equip' : '🪙 ' + s.cost}
+          </button>
+        </div>`;
+    });
+
+    openModal('🛒 ARSENAL & HERO SHOP', html);
+
+    $('modalContent').querySelectorAll('[data-stat]').forEach(btn => {
+      btn.onclick = () => {
+        const k = btn.dataset.stat;
+        const def = statDefs.find(x => x.key === k);
+        const lv = save.heroStats[k] || 0;
+        const price = def.base * (lv + 1);
+        if (lv >= 5 || save.coins < price) return;
+        save.coins -= price;
+        save.heroStats[k] = lv + 1;
+        persist(); saveHud(); openShop();
+        toast(`${def.name} upgraded to Lv.${lv + 1}!`);
+      };
+    });
+
+    $('modalContent').querySelectorAll('[data-buy]').forEach(btn => {
+      btn.onclick = () => {
+        const i = Number(btn.dataset.buy);
+        const own = save.owned.includes(i);
+        if (!own) {
+          if (save.coins < WEAPONS[i].cost) return;
+          save.coins -= WEAPONS[i].cost;
+          save.owned.push(i);
+          toast(`${WEAPONS[i].name} unlocked!`);
+        } else {
+          const tier = save.upgrades[i] || 0;
+          const price = 130 * (tier + 1);
+          if (tier >= 4 || save.coins < price) return;
+          save.coins -= price;
+          save.upgrades[i] = tier + 1;
+          toast(`${WEAPONS[i].name} upgraded to Tier ${tier + 1}!`);
+        }
+        persist(); saveHud(); renderWeaponButtons(); openShop();
+      };
+    });
+
+    $('modalContent').querySelectorAll('[data-skin]').forEach(btn => {
+      btn.onclick = () => {
+        const i = Number(btn.dataset.skin);
+        if (!save.ownedSkins.includes(i)) {
+          if (save.coins < SKINS[i].cost) return;
+          save.coins -= SKINS[i].cost;
+          save.ownedSkins.push(i);
+        }
+        save.skin = i;
+        persist(); saveHud(); openShop();
+      };
+    });
+  }
+
+  function checkAchievements() {
+    const list = [
+      ['first',  'First Hunt',      save.kills >= 1,          50],
+      ['slayer', 'Monster Hunter',  save.kills >= 60,         150],
+      ['boss',   'Boss Slayer',     save.bosses >= 1,         120],
+      ['boss5',  'Apex Hunter',     save.bosses >= 5,         350],
+      ['rich',   'Gold Hoarder',    save.coins >= 1000,       150],
+      ['stars',  'Star Explorer',   getTotalMapStars() >= 15, 250]
+    ];
+    list.forEach(([id, title, ok, reward]) => {
+      if (ok && !save.achievements.includes(id)) {
+        save.achievements.push(id);
+        save.coins += reward;
+        persist();
+        toast(`🏅 ${title}! +${reward} 🪙`);
+      }
+    });
+  }
+
+  function openMissions() {
+    const list = [
+      ['first',  'First Hunt',      save.kills >= 1,          'Defeat your first monster (+50 🪙)'],
+      ['slayer', 'Monster Hunter',  save.kills >= 60,         'Defeat 60 monsters (+150 🪙)'],
+      ['boss',   'Boss Slayer',     save.bosses >= 1,         'Defeat a Region Boss (+120 🪙)'],
+      ['boss5',  'Apex Hunter',     save.bosses >= 5,         'Defeat 5 Region Bosses (+350 🪙)'],
+      ['stars',  'Star Explorer',   getTotalMapStars() >= 15, 'Earn 15 Stars on the World Map (+250 🪙)']
+    ];
+    let html = `<h3>🎁 Daily Login Reward</h3>
+      <div class="item">
+        <div><b>Daily Hunter Supply</b><small>Claim +75 Coins & +1 Gem once per day</small></div>
+        <button id="dailyBtn" ${save.lastReward === new Date().toDateString() ? 'disabled' : ''}>
+          ${save.lastReward === new Date().toDateString() ? 'Claimed' : 'Claim +75 🪙'}
+        </button>
+      </div>
+      <h3>🏅 Hunter Achievements</h3>`;
+
+    list.forEach(([id, title, ok, desc]) => {
+      html += `<div class="item"><div><b>${ok ? '✅' : '🔒'} ${title}</b><small>${desc}</small></div><span>${save.achievements.includes(id) ? 'Done' : 'Active'}</span></div>`;
+    });
+
+    openModal('🎯 MISSIONS & REWARDS', html);
+    $('dailyBtn').onclick = () => {
+      if (save.lastReward === new Date().toDateString()) return;
+      save.lastReward = new Date().toDateString();
+      save.coins += 75;
+      save.gems += 1;
+      persist(); saveHud(); openMissions();
+      toast('🎁 Daily Supply Claimed! +75 🪙 +1 💎');
+    };
+  }
+
+  function openSettings() {
+    const diffNames = ['EASY', 'NORMAL', 'HARD'];
+    const html = `
+      <div class="item"><b>🔊 Sound Effects</b><button id="soundBtn">${save.settings.sound ? 'ON' : 'OFF'}</button></div>
+      <div class="item"><b>📳 Screen Shake</b><button id="shakeBtn">${save.settings.shake ? 'ON' : 'OFF'}</button></div>
+      <div class="item"><b>⚔️ Difficulty</b><button id="diffBtn">${diffNames[save.settings.difficulty]}</button></div>
+      <div class="item"><b>🗺️ Hunt Progress</b><span>Zone ${save.unlocked}/20 · ⭐ ${getTotalMapStars()}/60</span></div>
+      <div class="item"><b>🗑️ Reset Save Data</b><button id="resetBtn" class="secondary">Reset</button></div>
+    `;
+    openModal('⚙️ SETTINGS', html);
+    $('soundBtn').onclick = () => { save.settings.sound = !save.settings.sound; persist(); openSettings(); };
+    $('shakeBtn').onclick = () => { save.settings.shake = !save.settings.shake; persist(); openSettings(); };
+    $('diffBtn').onclick = () => { save.settings.difficulty = (save.settings.difficulty + 1) % 3; persist(); openSettings(); };
+    $('resetBtn').onclick = () => {
+      try {
+        localStorage.removeItem('bbUltimateSaveV4');
+        localStorage.removeItem('bbUltimateSaveV3');
+        localStorage.removeItem('bbUltimateSave');
+      } catch (e) {}
+      location.reload();
+    };
+  }
+
+  /* =========================================================================
+     12. WIRE UP BUTTONS & START LOOP
+     ========================================================================= */
+  $('campaign').onclick = () => openWorldMap();
+  $('mapBack').onclick = () => showMenu();
+  $('huntBtn').onclick = () => travelAndStartHunt();
+  $('mapShopBtn').onclick = () => openShop();
+  $('survival').onclick = () => startGame('survival');
+  $('bossrush').onclick = () => startGame('bossrush');
+  $('time').onclick = () => startGame('time');
+  $('shop').onclick = () => openShop();
+  $('missions').onclick = () => openMissions();
+  $('settings').onclick = () => openSettings();
+
+  $('pause').onclick = () => {
+    if (!running) return;
+    paused = !paused;
+    $('pause').textContent = paused ? '▶' : 'Ⅱ';
+    if (paused) {
+      openModal('⏸️ GAME PAUSED', `
+        <p class="muted">Hunt paused. Ready to continue?</p>
+        <div style="display:flex;gap:8px;margin-top:12px">
+          <button id="resumeBtn" style="flex:1">▶ Resume</button>
+          <button id="quitBtn" class="secondary" style="flex:1">${mode === 'campaign' ? '🗺️ World Map' : '🏠 Menu'}</button>
+        </div>
+      `);
+      $('resumeBtn').onclick = () => { closeModal(); paused = false; $('pause').textContent = 'Ⅱ'; };
+      $('quitBtn').onclick = () => {
+        closeModal();
+        if (mode === 'campaign') openWorldMap(currentHunt.id);
+        else showMenu();
+      };
+    } else {
+      closeModal();
+    }
+  };
+
+  saveHud();
+  persist();
+  requestAnimationFrame(loop);
+});
+</script>
+</body>
+</html>
