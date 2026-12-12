@@ -1,0 +1,9 @@
+{
+  "appId": "com.boomerang.blaster",
+  "appName": "Boomerang Blaster",
+  "webDir": "www",
+  "backgroundColor": "#050312",
+  "android": {
+    "allowMixedContent": false
+  }
+}
